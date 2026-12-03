@@ -10,6 +10,8 @@ import webbrowser
 
 from robot.agent import StubAgent
 from robot.device import (
+    DEFAULT_INMP441_PINS,
+    DEFAULT_MAX98357A_PINS,
     DEFAULT_ST7789_PINS,
     ST7789_HEIGHT,
     ST7789_WIDTH,
@@ -87,6 +89,12 @@ def cmd_status(args: argparse.Namespace) -> int:
     print("ST7789 → ESP32 wiring (module SCL/SDA = SPI SCK/MOSI, not I2C):")
     for module, signal, gpio in DEFAULT_ST7789_PINS.as_table_rows():
         print(f"  {module:4}  {signal:14} → {gpio}")
+    print("INMP441 mic → ESP32 (I2S RX, L/R → GND):")
+    for module, signal, gpio in DEFAULT_INMP441_PINS.as_table_rows():
+        print(f"  {module:4}  {signal:22} → {gpio}")
+    print("MAX98357A amp → ESP32 (I2S TX, VIN → 5V):")
+    for module, signal, gpio in DEFAULT_MAX98357A_PINS.as_table_rows():
+        print(f"  {module:4}  {signal:22} → {gpio}")
     return 0
 
 
@@ -451,8 +459,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument(
             "--seconds",
             type=float,
-            default=12.0,
-            help="How long to run the eye demo (default 12)",
+            default=36.0,
+            help="How long to run the eye demo (default 36)",
         )
         p.add_argument(
             "--scale",

@@ -1,120 +1,176 @@
-"""Simple cartoon eyes for the ST7789 (or laptop simulator).
+"""Cyan visor faces for the ST7789 Mac simulator.
 
-Idle blink + look-left / look-right — enough to prove the display path.
+Uses PNG sprites from assets/faces/ (recolored to cyan on navy).
 """
 
 from __future__ import annotations
 
-import math
 import time
 from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+
+import numpy as np
 
 from robot.device.base import Display, DeviceError
 
-BG = (8, 12, 28)
-SCLERA = (240, 244, 255)
-IRIS = (70, 140, 220)
-PUPIL = (12, 16, 28)
-LID = (8, 12, 28)
-HIGHLIGHT = (255, 255, 255)
+BG = (0, 28, 48)
+FACE = (79, 195, 247)
+
+_FACES_DIR = Path(__file__).resolve().parents[3] / "assets" / "faces"
+
+
+class FaceId(Enum):
+    HAPPY = 0
+    SAD = 1
+    CONTENT = 2
+    UWU = 3
+    WINK = 4
+    LOOK_R = 5  # earlier oval-eyes test sprite (optional)
+
+
+FACE_FILES = {
+    FaceId.HAPPY: "happy.png",
+    FaceId.SAD: "sad.png",
+    FaceId.CONTENT: "content.png",
+    FaceId.UWU: "uwu.png",
+    FaceId.WINK: "wink.png",
+    FaceId.LOOK_R: "eyes_right.png",
+}
+
+FACE_LABELS = {
+    FaceId.HAPPY: "HAPPY",
+    FaceId.SAD: "SAD",
+    FaceId.CONTENT: "CONTENT",
+    FaceId.UWU: "UWU",
+    FaceId.WINK: "WINK",
+    FaceId.LOOK_R: "LOOK_R",
+}
 
 
 @dataclass(frozen=True)
 class EyePose:
-    """Gaze offset in pixels (positive x = right) and lid close amount 0–1."""
-
     gaze_x: float = 0.0
     gaze_y: float = 0.0
-    blink: float = 0.0  # 0 open … 1 fully closed
+    blink: float = 0.0
 
 
-class EyeDemo:
-    """Draw a pair of eyes and step through idle / look animations."""
+def _scale_nearest(img: np.ndarray, new_w: int, new_h: int) -> np.ndarray:
+    h, w = img.shape[:2]
+    if h == new_h and w == new_w:
+        return img
+    ys = (np.arange(new_h) * h / new_h).astype(np.int32)
+    xs = (np.arange(new_w) * w / new_w).astype(np.int32)
+    return img[ys][:, xs]
+
+
+def _recolor_to_cyan(img: np.ndarray) -> np.ndarray:
+    """Map ink→cyan, paper→navy. Supports black-on-white or white-on-black."""
+    out = np.empty_like(img)
+    lum = img.astype(np.int16).sum(axis=2)
+    mean = float(lum.mean())
+    if mean > 300:
+        # White background, dark ink
+        ink = lum < 280
+    else:
+        # Black background, light ink
+        ink = lum > 200
+    out[:, :] = BG
+    out[ink] = FACE
+    return out
+
+
+def load_face_png(path: Path) -> np.ndarray:
+    try:
+        import pygame
+    except ImportError as exc:  # pragma: no cover
+        raise DeviceError("pygame is required to load face PNGs.") from exc
+    if not path.is_file():
+        raise DeviceError(f"Face asset missing: {path}")
+    if not pygame.get_init():
+        pygame.init()
+    surf = pygame.image.load(str(path))
+    return np.transpose(pygame.surfarray.array3d(surf), (1, 0, 2)).astype(np.uint8)
+
+
+class VisorFaces:
+    """Draw PNG face sprites scaled to the panel."""
 
     def __init__(self, display: Display) -> None:
         self.display = display
-        w, h = display.width, display.height
-        self.eye_r = max(18, min(w, h) // 5)
-        gap = self.eye_r // 2
-        cx = w // 2
-        cy = h // 2
-        self.left = (cx - self.eye_r - gap // 2, cy)
-        self.right = (cx + self.eye_r + gap // 2, cy)
+        self.w = display.width
+        self.h = display.height
+        self._sprites: dict[FaceId, np.ndarray] = {}
+        for face, name in FACE_FILES.items():
+            path = _FACES_DIR / name
+            if not path.is_file():
+                continue
+            try:
+                self._sprites[face] = self._prepare_sprite(load_face_png(path))
+            except DeviceError:
+                continue
 
-    def draw(self, pose: EyePose) -> None:
+    def _prepare_sprite(self, img: np.ndarray) -> np.ndarray:
+        img = _recolor_to_cyan(img)
+        # Fit width, letterbox vertically
+        scale = self.w / img.shape[1]
+        nh = max(1, int(round(img.shape[0] * scale)))
+        # Don't exceed panel height — fit to height if needed
+        if nh > self.h:
+            scale = self.h / img.shape[0]
+            nh = self.h
+            nw = max(1, int(round(img.shape[1] * scale)))
+        else:
+            nw = self.w
+        scaled = _scale_nearest(img, nw, nh)
+        canvas = np.zeros((self.h, self.w, 3), dtype=np.uint8)
+        canvas[:, :] = BG
+        y0 = max(0, (self.h - nh) // 2)
+        x0 = max(0, (self.w - nw) // 2)
+        y1 = min(self.h, y0 + nh)
+        x1 = min(self.w, x0 + nw)
+        canvas[y0:y1, x0:x1] = scaled[: y1 - y0, : x1 - x0]
+        return canvas
+
+    def draw(self, face: FaceId) -> None:
         d = self.display
         d.fill(BG)
-        for cx, cy in (self.left, self.right):
-            self._draw_eye(cx, cy, pose)
+        sprite = self._sprites.get(face)
+        if sprite is not None:
+            d.blit_rgb(0, 0, sprite)
+        label = FACE_LABELS[face]
+        d.draw_text(max(8, (self.w - len(label) * 8) // 2), self.h - 24, label, FACE)
         d.show()
 
-    def _draw_eye(self, cx: int, cy: int, pose: EyePose) -> None:
-        d = self.display
-        r = self.eye_r
-        # Sclera
-        self._fill_circle(cx, cy, r, SCLERA)
-        # Iris + pupil follow gaze, clamped inside the sclera
-        max_off = r // 3
-        gx = int(max(-max_off, min(max_off, pose.gaze_x)))
-        gy = int(max(-max_off, min(max_off, pose.gaze_y)))
-        iris_r = r // 2
-        self._fill_circle(cx + gx, cy + gy, iris_r, IRIS)
-        self._fill_circle(cx + gx, cy + gy, iris_r // 2, PUPIL)
-        # Specular highlight
-        self._fill_circle(cx + gx - iris_r // 3, cy + gy - iris_r // 3, max(2, r // 10), HIGHLIGHT)
-        # Eyelids (top + bottom grow toward center as blink → 1)
-        if pose.blink > 0:
-            lid_h = int(r * 2 * min(1.0, max(0.0, pose.blink)))
-            half = lid_h // 2
-            d.draw_rect(cx - r, cy - r, r * 2 + 1, half + 1, LID, filled=True)
-            d.draw_rect(cx - r, cy + r - half, r * 2 + 1, half + 1, LID, filled=True)
-
-    def _fill_circle(self, cx: int, cy: int, radius: int, color: tuple[int, int, int]) -> None:
-        if radius <= 0:
-            return
-        d = self.display
-        r2 = radius * radius
-        for y in range(-radius, radius + 1):
-            # span of x for this scanline
-            dx = int(math.sqrt(r2 - y * y))
-            d.draw_rect(cx - dx, cy + y, dx * 2 + 1, 1, color, filled=True)
-
-    def animate_sequence(self, duration_sec: float = 12.0) -> None:
-        """Idle blinks and look left/right until duration elapses (or window closes)."""
+    def animate_sequence(self, duration_sec: float = 30.0, hold_sec: float = 5.0) -> None:
+        # Prefer the five new faces; include LOOK_R only if present
+        faces = [f for f in FaceId if f in self._sprites]
+        if not faces:
+            faces = list(FaceId)
         t0 = time.monotonic()
-        phase = 0.0
+        idx = 0
+        next_switch = t0
         while True:
-            elapsed = time.monotonic() - t0
-            if elapsed >= duration_sec:
+            now = time.monotonic()
+            if now - t0 >= duration_sec:
                 break
-            # Cycle: center → blink → look left → center → blink → look right → …
-            cycle = elapsed % 6.0
-            if cycle < 0.15:
-                pose = EyePose(blink=cycle / 0.15)
-            elif cycle < 0.3:
-                pose = EyePose(blink=1.0 - (cycle - 0.15) / 0.15)
-            elif cycle < 1.5:
-                pose = EyePose()
-            elif cycle < 2.5:
-                pose = EyePose(gaze_x=-self.eye_r * 0.45)
-            elif cycle < 2.65:
-                pose = EyePose(blink=(cycle - 2.5) / 0.15)
-            elif cycle < 2.8:
-                pose = EyePose(blink=1.0 - (cycle - 2.65) / 0.15)
-            elif cycle < 4.0:
-                pose = EyePose()
-            elif cycle < 5.0:
-                pose = EyePose(gaze_x=self.eye_r * 0.45)
-            else:
-                pose = EyePose()
-            try:
-                self.draw(pose)
-            except DeviceError:
-                break
-            # Tiny sleep so headless / test paths don't spin a core.
+            if now >= next_switch:
+                try:
+                    self.draw(faces[idx % len(faces)])
+                except DeviceError:
+                    break
+                idx += 1
+                next_switch = now + hold_sec
             time.sleep(1 / 30)
-            phase = elapsed
 
 
-def run_eye_demo(display: Display, duration_sec: float = 12.0) -> None:
-    EyeDemo(display).animate_sequence(duration_sec=duration_sec)
+class EyeDemo(VisorFaces):
+    def draw(self, face: FaceId | EyePose = FaceId.HAPPY) -> None:  # type: ignore[override]
+        if isinstance(face, EyePose):
+            super().draw(FaceId.HAPPY)
+            return
+        super().draw(face)
+
+
+def run_eye_demo(display: Display, duration_sec: float = 30.0) -> None:
+    VisorFaces(display).animate_sequence(duration_sec=duration_sec, hold_sec=5.0)

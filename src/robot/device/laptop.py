@@ -172,7 +172,7 @@ def _rgb565_to_rgb(data: bytes | bytearray | memoryview, n: int) -> np.ndarray:
 
 
 class LaptopDisplay(Display):
-    """pygame window sized like a 1.3\" ST7789 (240×240) until the ESP32 panel is wired."""
+    """pygame window sized like the 1.69\" ST7789 (240×280) panel."""
 
     def __init__(
         self,
@@ -180,7 +180,7 @@ class LaptopDisplay(Display):
         height: int = ST7789_HEIGHT,
         *,
         scale: int = 2,
-        title: str = "Robot eyes (ST7789 sim)",
+        title: str = "Robot eyes (ST7789 280x240 landscape)",
         headless: bool = False,
     ) -> None:
         if width <= 0 or height <= 0:

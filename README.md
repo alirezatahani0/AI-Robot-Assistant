@@ -126,7 +126,7 @@ Other knobs: `ROBOT_TTS_BACKEND`, `ROBOT_TTS_VOICE`, `ROBOT_OPENAI_TTS_VOICE`.
 
 ## ST7789 LCD wiring (ESP32 DevKit defaults)
 
-1.3" color ST7789 panels are usually **240×240**. On these modules the silk labels **SCL / SDA mean SPI SCK / MOSI**, not I2C. Wire DC, CS, RES, and BLK as well.
+1.69" ST7789 panels on this project are **280×240** landscape. Module silk labels **SCL / SDA mean SPI SCK / MOSI**, not I2C. Wire DC, CS, RES, and BLK as well.
 
 | Module pin | Signal | ESP32 GPIO |
 |------------|--------|------------|
@@ -134,18 +134,47 @@ Other knobs: `ROBOT_TTS_BACKEND`, `ROBOT_TTS_VOICE`, `ROBOT_OPENAI_TTS_VOICE`.
 | VCC | 3.3 V power | 3V3 |
 | SCL | SPI SCK | **18** |
 | SDA | SPI MOSI | **23** |
-| RES | Reset | **4** |
+| RES | Reset | **17** |
 | DC | Data/Command | **2** |
 | CS | Chip Select | **5** |
 | BLK | Backlight | **32** |
 
-Laptop stand-in (no hardware): `uv run robot eyes` opens a 240×240 pygame window with a blink / look-left / look-right demo. Firmware will drive the real panel with Adafruit ST7789 or TFT_eSPI using this pin map.
+Laptop stand-in (no hardware): `uv run robot eyes` opens a pygame window with a blink / look demo.
 
-## ESP32-ready notes (not implemented yet)
+## INMP441 mic + MAX98357A speaker (ESP32 DevKit)
 
-- Prefer **I2S mic + I2S amp/DAC** on ESP32.
-- Firmware options: **Arduino/C++** (ESP-IDF / Arduino-ESP32) or **MicroPython**.
-- Phase-2 bridge ideas: stream 16 kHz mono PCM to this host, or run wake-word / tiny STT on-device and send text only.
+Power from USB. Keep LCD wiring as above — these GPIOs do not overlap.
+
+### INMP441 (I2S mic)
+
+| Module pin | Signal | ESP32 |
+|------------|--------|-------|
+| VDD | 3.3 V | **3V3** |
+| GND | Ground | **GND** |
+| L/R | Left channel select | **GND** |
+| WS | Word select | **25** |
+| SCK | Bit clock | **26** |
+| SD | Data out | **33** |
+
+### MAX98357A (I2S amp) + speaker
+
+| Module pin | Signal | ESP32 / part |
+|------------|--------|--------------|
+| VIN | 5 V | **5V** |
+| GND | Ground | **GND** |
+| BCLK | Bit clock | **27** |
+| LRC | Word select | **14** |
+| DIN | Data in | **22** |
+| SD | Enable (must be HIGH) | **13** |
+| + / − | Speaker | 4 Ω 3 W speaker |
+
+Firmware drives GPIO **13** HIGH so the amp leaves shutdown. Without `SD → 13`, this module stays silent.
+
+Bring-up firmware (`firmware/bringup`) plays a short beep on boot (press **BOOT** for another), prints mic RMS on serial, and keeps cycling faces. OTA: `pio run -e esp32dev_ota -t upload`.
+
+## ESP32-ready notes (next)
+
+- Stream 16 kHz mono PCM over Wi‑Fi/WebSocket to the host for STT/TTS.
 - Keep the Python `Microphone` / `Speaker` / `Display` interfaces stable so adapters can plug in without rewriting the pipeline.
 
 ## Project layout

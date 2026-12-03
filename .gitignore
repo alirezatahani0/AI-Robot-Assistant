@@ -14,3 +14,4 @@ dist/
 build/
 firmware/**/secrets.h
 firmware/**/.pio/
+*.bak
