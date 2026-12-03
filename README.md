@@ -154,7 +154,7 @@ Power from USB. Keep LCD wiring as above — these GPIOs do not overlap.
 | L/R | Left channel select | **GND** |
 | WS | Word select | **25** |
 | SCK | Bit clock | **26** |
-| SD | Data out | **33** |
+| SD | Data out | **34** |
 
 ### MAX98357A (I2S amp) + speaker
 

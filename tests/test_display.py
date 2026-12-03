@@ -37,7 +37,7 @@ def test_audio_pin_tables() -> None:
     mic = {r[0]: r for r in DEFAULT_INMP441_PINS.as_table_rows()}
     assert mic["WS"][2] == "25"
     assert mic["SCK"][2] == "26"
-    assert mic["SD"][2] == "33"
+    assert mic["SD"][2] == "34"
     assert mic["L/R"][2] == "GND"
 
     spk = {r[0]: r for r in DEFAULT_MAX98357A_PINS.as_table_rows()}

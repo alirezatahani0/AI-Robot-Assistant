@@ -18,13 +18,13 @@ static constexpr int PIN_DC = 2;
 static constexpr int PIN_RST = 17;
 static constexpr int PIN_BL = 32;
 
-// INMP441 I2S RX (port 0): BCLK 26, WS 25, SD 33, L/R → GND
+// INMP441 I2S RX (port 0): BCLK 26, WS 25, SD 34, L/R → GND
+// Verified: SD on 34 works; 33 was silent on this wiring.
 static constexpr int PIN_MIC_BCLK = 26;
 static constexpr int PIN_MIC_WS = 25;
-static constexpr int PIN_MIC_SD = 33;
+static constexpr int PIN_MIC_SD = 34;
 
-// MAX98357A I2S TX (port 1): BCLK 27, LRC 14, DIN 22, VIN → 5V
-// Amp SD → GPIO 13 (driven HIGH) — required on this module or it stays muted.
+// MAX98357A I2S TX (port 1): BCLK 27, LRC 14, DIN 22, SD_EN 13, VIN → 5V
 static constexpr int PIN_SPK_BCLK = 27;
 static constexpr int PIN_SPK_LRC = 14;
 static constexpr int PIN_SPK_DIN = 22;
@@ -34,9 +34,8 @@ static constexpr int W = 280;
 static constexpr int H = 240;
 static constexpr uint32_t HOLD_MS = 5000;
 static constexpr int SAMPLE_RATE = 16000;
-static constexpr int MIC_BLOCK = 256;  // 32-bit words
+static constexpr int MIC_BLOCK = 256;  // 32-bit words (128 stereo frames)
 
-// Cyan on dark navy (#4FC3F7 on #001C30)
 static constexpr uint16_t COL_BG = 0x00E6;
 static constexpr uint16_t COL_FACE = 0x4E5F;
 static constexpr uint16_t COL_BAR = 0x07E0;
@@ -82,7 +81,8 @@ static bool mic_begin() {
   cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
   cfg.sample_rate = SAMPLE_RATE;
   cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
-  cfg.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;  // INMP441 L/R → GND
+  // Try STEREO first; also keep RIGHT (L/R=GND quirk) path easy to A/B later.
+  cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
   cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
   cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
   cfg.dma_buf_count = 4;
@@ -91,7 +91,6 @@ static bool mic_begin() {
   cfg.tx_desc_auto_clear = false;
   cfg.fixed_mclk = 0;
 
-  // IMPORTANT: mck must be I2S_PIN_NO_CHANGE. Default 0 steals GPIO0 (BOOT).
   i2s_pin_config_t pins = {
       .mck_io_num = I2S_PIN_NO_CHANGE,
       .bck_io_num = PIN_MIC_BCLK,
@@ -108,13 +107,18 @@ static bool mic_begin() {
     return false;
   }
   i2s_zero_dma_buffer(I2S_NUM_0);
-  Serial.printf("MIC: I2S0 RX BCLK=%d WS=%d SD=%d @ %d Hz\n",
+  delay(300);  // INMP441 startup silence
+  for (int i = 0; i < 8; ++i) {
+    int32_t discard[MIC_BLOCK];
+    size_t got = 0;
+    i2s_read(I2S_NUM_0, discard, sizeof(discard), &got, 50 / portTICK_PERIOD_MS);
+  }
+  Serial.printf("MIC: I2S0 STEREO BCLK=%d WS=%d SD=%d @ %d Hz\n",
                 PIN_MIC_BCLK, PIN_MIC_WS, PIN_MIC_SD, SAMPLE_RATE);
   return true;
 }
 
 static bool speaker_begin() {
-  // Enable amp before I2S clocks (SD high = left / not shutdown on this module).
   pinMode(PIN_SPK_SD, OUTPUT);
   digitalWrite(PIN_SPK_SD, HIGH);
   delay(10);
@@ -123,7 +127,6 @@ static bool speaker_begin() {
   cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
   cfg.sample_rate = SAMPLE_RATE;
   cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
-  // Stereo frames → 32 BCLKs/LRCLK (MAX98357A minimum for 16-bit).
   cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
   cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
   cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
@@ -195,16 +198,17 @@ static MicStats mic_read_stats() {
 
   int32_t peak = 0;
   int32_t raw_peak = 0;
+  // Stereo interleaved words — take whichever slot carries the mic.
   for (int i = 0; i < n; ++i) {
     int32_t r = raw[i];
     if (r < 0) r = -r;
     if (r > raw_peak) raw_peak = r;
-    int32_t s = raw[i] >> 14;
+    int32_t s = raw[i] >> 8;  // 24-bit left-justified in 32-bit
     if (s < 0) s = -s;
     if (s > peak) peak = s;
   }
   out.raw_abs_peak = raw_peak;
-  out.peak01 = (float)peak / 32768.0f;
+  out.peak01 = (float)peak / 8388608.0f;
   return out;
 }
 
@@ -214,12 +218,11 @@ static void draw_level_bar(float peak) {
   const int bar_x = 20;
   const int bar_w = W - 40;
   tft.fillRect(bar_x, bar_y, bar_w, bar_h, COL_BAR_BG);
-  int fill = (int)(peak * (float)bar_w);
+  // Boost quiet speech for a visible bar during bring-up.
+  int fill = (int)(peak * 6.0f * (float)bar_w);
   if (fill < 0) fill = 0;
   if (fill > bar_w) fill = bar_w;
-  if (fill > 0) {
-    tft.fillRect(bar_x, bar_y, fill, bar_h, COL_BAR);
-  }
+  if (fill > 0) tft.fillRect(bar_x, bar_y, fill, bar_h, COL_BAR);
 }
 
 static void draw_face(FaceId id) {
@@ -241,7 +244,7 @@ void setup() {
   Serial.begin(115200);
   delay(500);
   Serial.println();
-  Serial.printf("BOOT: faces + mic + speaker reset=%d\n", (int)esp_reset_reason());
+  Serial.printf("BOOT: faces + mic(STEREO) + speaker reset=%d\n", (int)esp_reset_reason());
 
   pinMode(PIN_BL, OUTPUT);
   digitalWrite(PIN_BL, HIGH);
@@ -255,22 +258,30 @@ void setup() {
   tft.setSPISpeed(27000000);
   tft.setRotation(1);
 
+  // Mic-only first to confirm STEREO. Speaker on BOOT only after meter runs.
   g_mic_ok = mic_begin();
-  g_spk_ok = speaker_begin();
+  g_spk_ok = false;
 
   draw_face(FACE_HAPPY);
 
   if (g_mic_ok) {
-    for (int i = 0; i < 3; ++i) (void)mic_read_stats();
-    MicStats s = mic_read_stats();
-    Serial.printf("MIC dump: n=%d raw0=0x%08lX rawPeak=%ld peak=%.3f\n",
-                  s.samples, (unsigned long)s.sample0, (long)s.raw_abs_peak, s.peak01);
+    float best = 0.0f;
+    Serial.println("MIC: 5s meter — speak now");
+    const uint32_t t0 = millis();
+    while (millis() - t0 < 5000) {
+      ArduinoOTA.handle();
+      MicStats s = mic_read_stats();
+      if (s.peak01 > best) best = s.peak01;
+      draw_level_bar(best > s.peak01 ? best : s.peak01);
+      Serial.printf("mic peak=%.4f best=%.4f rawPeak=%ld raw0=0x%08lX\n",
+                    s.peak01, best, (long)s.raw_abs_peak, (unsigned long)s.sample0);
+      delay(80);
+    }
+    Serial.printf("MIC: warmup best=%.4f\n", best);
   }
 
-  if (g_spk_ok) {
-    Serial.println("SPK: boot chirp (press BOOT for louder beep)");
-    speaker_beep(1000.0f, 220, 0.30f);
-  }
+  g_spk_ok = speaker_begin();
+  if (g_spk_ok) Serial.println("SPK: press BOOT for beep");
 }
 
 void loop() {
@@ -291,15 +302,15 @@ void loop() {
   if (g_spk_ok && digitalRead(0) == LOW && millis() - last_btn_ms > 800) {
     last_btn_ms = millis();
     Serial.println("SPK: BOOT → beep");
-    speaker_beep(880.0f, 350, 0.40f);
+    speaker_beep(880.0f, 300, 0.35f);
   }
 
   if (g_mic_ok) {
     const MicStats s = mic_read_stats();
     smooth_peak = 0.7f * smooth_peak + 0.3f * s.peak01;
-    if (millis() - last_level_ms >= 500) {
+    if (millis() - last_level_ms >= 250) {
       last_level_ms = millis();
-      Serial.printf("mic peak=%.3f rawPeak=%ld raw0=0x%08lX\n",
+      Serial.printf("mic peak=%.4f rawPeak=%ld raw0=0x%08lX\n",
                     smooth_peak, (long)s.raw_abs_peak, (unsigned long)s.sample0);
       draw_level_bar(smooth_peak);
     }
