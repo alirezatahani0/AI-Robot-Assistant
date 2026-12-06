@@ -85,7 +85,7 @@ class Esp32Speaker(Speaker):
             x_new = np.linspace(0.0, 1.0, num=new_n, endpoint=False)
             samples = np.interp(x_new, x_old, samples).astype(np.float32)
 
-        gain = float(os.environ.get("ROBOT_ESP_GAIN", "0.45"))
+        gain = float(os.environ.get("ROBOT_ESP_GAIN", "0.90"))
         x = np.asarray(samples, dtype=np.float32) * gain
         fade = min(256, max(1, len(x) // 20))
         if len(x) > fade * 2:
