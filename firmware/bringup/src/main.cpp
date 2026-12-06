@@ -11,6 +11,11 @@
 #include <esp_wifi.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7789.h>
+#include <Fonts/FreeSans9pt7b.h>
+#include <Fonts/FreeSansBold9pt7b.h>
+#include <Fonts/FreeSansBold12pt7b.h>
+#include <Fonts/FreeSansBold18pt7b.h>
+#include <Fonts/FreeSansBold24pt7b.h>
 #include "secrets.h"
 #include "faces_bitmaps.h"
 #include "wifi_connected_pcm.h"
@@ -43,8 +48,9 @@ static constexpr int ECHO_MS = 3000;
 
 static constexpr uint16_t COL_BG = 0x00E6;
 static constexpr uint16_t COL_FACE = 0x4E5F;
-static constexpr uint16_t COL_BAR = 0x07E0;
-static constexpr uint16_t COL_BAR_BG = 0x2104;
+static constexpr uint16_t COL_PRICE_BG = 0x0861;   // deep teal
+static constexpr uint16_t COL_PRICE_MUTED = 0x7BEF; // soft gray
+static constexpr uint16_t COL_PRICE_VALUE = 0x07EF; // bright green
 
 Adafruit_ST7789 tft = Adafruit_ST7789(&SPI, PIN_CS, PIN_DC, PIN_RST);
 static WebServer g_http(80);
@@ -62,11 +68,19 @@ static int16_t g_play_chunk[PLAY_CHUNK_SAMPLES];
 // Host polls GET /ptt — BOOT press arms one laptop-mic listen turn.
 static volatile bool g_ptt_pending = false;
 static uint32_t g_speak_until_ms = 0;
+// Host GET /price?t=Bitcoin&v=$42922 — keep on LCD after TTS.
+static char g_price_title[28];
+static char g_price_value[28];
+static bool g_price_showing = false;
+static uint32_t g_price_until_ms = 0;
 
 static void speaker_write_mono(const int16_t* pcm, int n);
 static void draw_status(const char* msg);
 static void draw_status2(const char* a, const char* b);
+static void draw_price(const char* title, const char* value);
+static void draw_idle_or_price();
 static bool alloc_pcm_buffer();
+static void center_gfx(const char* msg, const GFXfont* font, int baseline_y, uint16_t fg);
 
 static bool read_exact(WiFiClient& client, uint8_t* dst, size_t n, uint32_t timeout_ms) {
   size_t got = 0;
@@ -158,7 +172,7 @@ static void play_server_poll() {
   if (g_mic_ok) {
     i2s_start(I2S_NUM_0);
   }
-  draw_status2("READY", "BOOT=talk");
+  draw_idle_or_price();
 }
 
 static void wifi_ota_begin() {
@@ -308,48 +322,79 @@ static void speaker_beep(float hz, uint32_t ms) {
   }
 }
 
-static void draw_status(const char* msg) {
-  tft.fillScreen(COL_BG);
+// Proportional FreeSans — y is baseline (Adafruit GFX custom-font convention).
+static void center_gfx(const char* msg, const GFXfont* font, int baseline_y, uint16_t fg) {
+  if (!msg) msg = "";
+  tft.setFont(font);
   tft.setTextWrap(false);
-  tft.setTextColor(COL_FACE, COL_BG);
-  tft.setTextSize(3);
-  const int tw = (int)strlen(msg) * 18;
-  tft.setCursor(max(0, (W - tw) / 2), H / 2 - 20);
+  tft.setTextSize(1);
+  tft.setTextColor(fg);
+  int16_t x1 = 0, y1 = 0;
+  uint16_t w = 0, h = 0;
+  tft.getTextBounds(msg, 0, baseline_y, &x1, &y1, &w, &h);
+  const int x = max(0, (W - (int)w) / 2 - (int)x1);
+  tft.setCursor(x, baseline_y);
   tft.print(msg);
 }
 
+static const GFXfont* pick_fitting_font(const char* msg, const GFXfont* fonts[], int nfonts) {
+  int16_t x1 = 0, y1 = 0;
+  uint16_t w = 0, h = 0;
+  for (int i = 0; i < nfonts; ++i) {
+    tft.setFont(fonts[i]);
+    tft.setTextSize(1);
+    tft.getTextBounds(msg, 0, 0, &x1, &y1, &w, &h);
+    if ((int)w <= W - 16) return fonts[i];
+  }
+  return fonts[nfonts - 1];
+}
+
+static void draw_status(const char* msg) {
+  tft.fillScreen(COL_BG);
+  tft.setFont(&FreeSansBold18pt7b);
+  center_gfx(msg, &FreeSansBold18pt7b, H / 2 + 6, COL_FACE);
+  tft.setFont(nullptr);
+}
+
 static void draw_status2(const char* a, const char* b) {
-  draw_status(a);
-  tft.setTextSize(2);
-  const int tw = (int)strlen(b) * 12;
-  tft.setCursor(max(0, (W - tw) / 2), H / 2 + 24);
-  tft.print(b);
+  tft.fillScreen(COL_BG);
+  center_gfx(a, &FreeSansBold18pt7b, H / 2 - 6, COL_FACE);
+  center_gfx(b, &FreeSans9pt7b, H / 2 + 28, COL_FACE);
+  tft.setFont(nullptr);
 }
 
-static void draw_level_bar(float peak) {
-  const int bar_x = 20, bar_y = H - 10, bar_w = W - 40, bar_h = 6;
-  tft.fillRect(bar_x, bar_y, bar_w, bar_h, COL_BAR_BG);
-  int fill = (int)(peak * 6.0f * (float)bar_w);
-  if (fill < 0) fill = 0;
-  if (fill > bar_w) fill = bar_w;
-  if (fill > 0) tft.fillRect(bar_x, bar_y, fill, bar_h, COL_BAR);
+static void draw_price(const char* title, const char* value) {
+  const char* t = (title && title[0]) ? title : "PRICE";
+  const char* v = (value && value[0]) ? value : "--";
+
+  tft.fillScreen(COL_PRICE_BG);
+  tft.fillRect(0, 0, W, 6, COL_FACE);
+  tft.fillRect(40, 100, W - 80, 2, COL_FACE);
+
+  center_gfx("PRICE", &FreeSansBold9pt7b, 36, COL_PRICE_MUTED);
+
+  const GFXfont* title_fonts[] = {&FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSansBold9pt7b};
+  center_gfx(t, pick_fitting_font(t, title_fonts, 3), 78, COL_FACE);
+
+  const GFXfont* value_fonts[] = {&FreeSansBold24pt7b, &FreeSansBold18pt7b, &FreeSansBold12pt7b};
+  center_gfx(v, pick_fitting_font(v, value_fonts, 3), 168, COL_PRICE_VALUE);
+
+  center_gfx("BOOT = next", &FreeSans9pt7b, H - 18, COL_PRICE_MUTED);
+  tft.setFont(nullptr);
 }
 
-// Live meter sample — same >>8 peak as e4fc674.
-static float mic_peak01() {
-  int32_t raw[MIC_BLOCK];
-  size_t bytes_read = 0;
-  if (i2s_read(I2S_NUM_0, raw, sizeof(raw), &bytes_read, 40 / portTICK_PERIOD_MS) != ESP_OK) {
-    return 0;
+static void draw_idle_or_price() {
+  if (g_price_showing) {
+    if (g_price_until_ms != 0 && (int32_t)(millis() - g_price_until_ms) >= 0) {
+      g_price_showing = false;
+    } else {
+      draw_price(g_price_title, g_price_value);
+      return;
+    }
   }
-  const int n = (int)(bytes_read / sizeof(int32_t));
-  int32_t peak = 0;
-  for (int i = 0; i < n; ++i) {
-    int32_t s = raw[i] >> 8;
-    if (s < 0) s = -s;
-    if (s > peak) peak = s;
+  if (WiFi.status() == WL_CONNECTED) {
+    draw_status2("READY", "BOOT=talk");
   }
-  return (float)peak / 8388608.0f;
 }
 
 // Fixed gain only — peak-normalize turned sparse spikes + noise into "voice-shaped static".
@@ -464,6 +509,29 @@ static void http_begin() {
     } else {
       g_http.send(200, "text/plain", "0");
     }
+  });
+  // Host: GET /price?t=Bitcoin&v=$42922  (URL-encoded). Shows on LCD ~45s.
+  g_http.on("/price", HTTP_GET, []() {
+    String title = g_http.arg("t");
+    String value = g_http.arg("v");
+    title.trim();
+    value.trim();
+    if (title.length() == 0 && value.length() == 0) {
+      g_http.send(400, "text/plain", "need t and/or v");
+      return;
+    }
+    if (title.length() >= (int)sizeof(g_price_title)) {
+      title = title.substring(0, (unsigned)sizeof(g_price_title) - 1);
+    }
+    if (value.length() >= (int)sizeof(g_price_value)) {
+      value = value.substring(0, (unsigned)sizeof(g_price_value) - 1);
+    }
+    title.toCharArray(g_price_title, sizeof(g_price_title));
+    value.toCharArray(g_price_value, sizeof(g_price_value));
+    g_price_showing = true;
+    g_price_until_ms = millis() + 45000;
+    draw_price(g_price_title, g_price_value);
+    g_http.send(200, "text/plain", "OK");
   });
   g_http.begin();
 }
@@ -590,14 +658,6 @@ void loop() {
 
   static uint32_t last_btn = 0;
   static uint32_t down_at = 0;
-  static uint32_t last_meter = 0;
-
-  // Idle: live level bar (optional mic health).
-  if (g_mic_ok && digitalRead(0) == HIGH && millis() - last_meter > 80) {
-    last_meter = millis();
-    float peak = mic_peak01();
-    draw_level_bar(peak);
-  }
 
   // BOOT → push-to-talk: host polls /ptt, records laptop mic, agent, plays here.
   const bool down = digitalRead(0) == LOW;
@@ -619,6 +679,11 @@ void loop() {
 
   if (g_speak_until_ms != 0 && (int32_t)(millis() - g_speak_until_ms) >= 0) {
     g_speak_until_ms = 0;
+    draw_idle_or_price();
+  }
+  if (g_price_showing && g_price_until_ms != 0 &&
+      (int32_t)(millis() - g_price_until_ms) >= 0) {
+    g_price_showing = false;
     if (WiFi.status() == WL_CONNECTED) {
       draw_status2("READY", "BOOT=talk");
     }

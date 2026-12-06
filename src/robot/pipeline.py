@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from robot.agent.base import Agent, AgentReply
 from robot.device.base import AudioChunk, DeviceError, Microphone, Speaker
+from robot.device.esp32 import Esp32Speaker
+from robot.price_display import split_price_tag
 from robot.stt.base import SpeechToText, SttError
 from robot.tts.base import TextToSpeech, TtsError
 
@@ -62,10 +64,21 @@ class VoicePipeline:
 
     def run_text_turn(self, user_text: str) -> TurnResult:
         reply = self.agent.reply(user_text)
-        spoken = (reply.text or "").strip()
+        raw = (reply.text or "").strip()
+        spoken, price = split_price_tag(raw)
         if not spoken or spoken in {"!", "?", ".", "…"}:
             spoken = "I did not catch that. Please try again."
             reply = AgentReply(text=spoken)
+        else:
+            reply = AgentReply(text=spoken)
+
+        if price is not None and isinstance(self.speaker, Esp32Speaker):
+            try:
+                self.speaker.show_price(price.title, price.value)
+            except DeviceError as exc:
+                # LCD is best-effort — still speak the answer.
+                print(f"Price LCD skipped: {exc}", flush=True)
+
         try:
             # Prefer PCM → Speaker so ESP32 / laptop routing stays swappable.
             try:

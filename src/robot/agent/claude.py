@@ -15,7 +15,11 @@ SYSTEM = (
     "(Latin letters only). Keep answers short (1–2 sentences). "
     "No markdown, no lists, no code, no other languages. "
     "For current facts like prices, news, or sports scores, use web search "
-    "then say one short spoken sentence with the key number only."
+    "then say one short spoken sentence with the key number only. "
+    "When the user asks for a price of anything, end with a machine tag "
+    "exactly like [[PRICE|Bitcoin|$42,922]] using the asset name and a "
+    "compact numeric value (with $ or currency symbol when it is money). "
+    "The tag is stripped before speaking — never read it aloud."
 )
 
 # Anthropic server-side web search (same capability as claude.ai search).

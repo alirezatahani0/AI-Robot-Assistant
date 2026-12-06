@@ -154,6 +154,23 @@ class Esp32Speaker(Speaker):
     def speak_hint(self) -> str | None:
         return f"esp32:{self.host}:{self.port}"
 
+    def show_price(self, title: str, value: str) -> None:
+        """Push a price card to the bringup LCD via GET /price."""
+        from urllib.parse import quote
+
+        t = (title or "PRICE").strip()[:24]
+        v = (value or "--").strip()[:24]
+        url = (
+            f"http://{self.host}/price?"
+            f"t={quote(t, safe='')}&v={quote(v, safe='')}"
+        )
+        try:
+            with urllib.request.urlopen(url, timeout=3.0) as resp:
+                if resp.status >= 400:
+                    raise DeviceError(f"ESP price display HTTP {resp.status}")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise DeviceError(f"ESP price display failed: {exc}") from exc
+
     def wait_push_to_talk(self, poll_sec: float = 0.2) -> None:
         """Block until ESP BOOT is pressed (GET /ptt returns 1)."""
         url = f"http://{self.host}/ptt"
