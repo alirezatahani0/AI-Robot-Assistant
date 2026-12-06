@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>نقشهٔ راه ربات دستیار دسکتاپ</title>
+  <!-- Vazirmatn: proper Persian glyphs (Google Fonts). Offline fallback: Tahoma. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f7f8;
+      --card: #ffffff;
+      --ink: #1a2330;
+      --muted: #5a6a7a;
+      --line: #d8e0e6;
+      --accent: #0d9488;
+      --accent-soft: #ccfbf1;
+      --done: #059669;
+      --warn: #d97706;
+      --later: #6366f1;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(26, 35, 48, 0.04), 0 8px 24px rgba(26, 35, 48, 0.06);
+      --font: "Vazirmatn", "Tahoma", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      font-feature-settings: "ss01" on;
+      background:
+        radial-gradient(1200px 600px at 100% -10%, #d1fae5 0%, transparent 55%),
+        radial-gradient(900px 500px at -10% 20%, #e0f2fe 0%, transparent 50%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+    }
+
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+
+    header.hero {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: calc(var(--radius) + 4px);
+      box-shadow: var(--shadow);
+      padding: 1.75rem 1.5rem;
+      margin-bottom: 1.75rem;
+    }
+
+    header.hero h1 {
+      margin: 0 0 0.5rem;
+      font-family: var(--font);
+      font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    h2, th, td, .pill, .badge, .callout, .week, footer, nav.toc a {
+      font-family: var(--font);
+    }
+
+    header.hero p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 62ch;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--muted);
+    }
+
+    .pill.done { background: #ecfdf5; color: var(--done); border-color: #a7f3d0; }
+    .pill.next { background: #fffbeb; color: var(--warn); border-color: #fde68a; }
+    .pill.fun { background: var(--accent-soft); color: #0f766e; border-color: #99f6e4; }
+    .pill.grow { background: #eef2ff; color: var(--later); border-color: #c7d2fe; }
+
+    nav.toc {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.6rem;
+      margin-bottom: 1.75rem;
+    }
+
+    nav.toc a {
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0.75rem 0.9rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    nav.toc a:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow);
+    }
+
+    section.phase {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: calc(var(--radius) + 2px);
+      box-shadow: var(--shadow);
+      padding: 1.35rem 1.25rem 1.5rem;
+      margin-bottom: 1.35rem;
+    }
+
+    section.phase h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    section.phase .goal {
+      margin: 0 0 1rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      vertical-align: middle;
+    }
+
+    .badge.done { background: #d1fae5; color: #065f46; }
+    .badge.next { background: #fef3c7; color: #92400e; }
+    .badge.fun { background: #ccfbf1; color: #115e59; }
+    .badge.grow { background: #e0e7ff; color: #3730a3; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 640px;
+      font-size: 0.92rem;
+    }
+
+    thead th {
+      background: #f1f5f9;
+      text-align: right;
+      padding: 0.7rem 0.75rem;
+      font-weight: 700;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:nth-child(even) { background: #fafbfc; }
+
+    td.num { width: 2.5rem; color: var(--muted); font-weight: 700; }
+    td.score { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+    td.feature { min-width: 220px; }
+
+    .exit {
+      margin: 1rem 0 0;
+      padding: 0.75rem 0.9rem;
+      background: #f8fafc;
+      border: 1px dashed var(--line);
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+    }
+
+    .exit strong { color: var(--accent); }
+
+    .weeks {
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    .week {
+      display: grid;
+      grid-template-columns: 5.5rem 1fr;
+      gap: 0.75rem;
+      align-items: start;
+      padding: 0.75rem 0.85rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fafbfc;
+    }
+
+    .week b {
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+
+    .callout {
+      margin-top: 0.9rem;
+      padding: 0.85rem 1rem;
+      background: var(--accent-soft);
+      border-radius: var(--radius);
+      border: 1px solid #99f6e4;
+      font-weight: 600;
+    }
+
+    footer {
+      margin-top: 0.5rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    @media (max-width: 640px) {
+      .week { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>نقشهٔ راه ربات دستیار دسکتاپ</h1>
+      <p>
+        پروژهٔ ESP32 + نمایشگر ST7789 + چشم‌های گوگلی + مسیر صدا تا Claude.
+        هدف: بدانی الان کجایی، بعد چه باید بیاید، و کدام کار بیشترین ارزش را با کمترین دردسر می‌دهد.
+        امتیازها: <strong>میزان کار</strong>، <strong>ارزش</strong>، <strong>سختی ۱–۱۰</strong>.
+      </p>
+      <div class="meta">
+        <span class="pill done">فاز ۰ — انجام‌شده</span>
+        <span class="pill next">فاز ۱ — تثبیت</span>
+        <span class="pill fun">فاز ۲ — در حال پیشرفت (۲–۴ تمام)</span>
+        <span class="pill grow">فاز ۳ — رشد</span>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="فهرست فازها">
+      <a href="#phase0">فاز صفر — پایه</a>
+      <a href="#phase1">فاز یک — تثبیت</a>
+      <a href="#phase2">فاز دو — ۱۰ ایده</a>
+      <a href="#phase3">فاز سه — رشد</a>
+      <a href="#days30">برنامه ۳۰ روزه</a>
+      <a href="#summary">جمع‌بندی</a>
+    </nav>
+
+    <!-- Phase 0 -->
+    <section class="phase" id="phase0">
+      <h2>فاز صفر — پایهٔ زنده‌ای که امروز داری <span class="badge done">انجام‌شده</span></h2>
+      <p class="goal">هدف تمام شده: ربات حرف می‌زند، می‌شنود، جواب می‌دهد، و چهره دارد.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>قابلیت</th>
+              <th>میزان کار</th>
+              <th>ارزش</th>
+              <th>سختی</th>
+              <th>وضعیت</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">۱</td>
+              <td class="feature">حلقهٔ صوتی کامل: بوت، میک لپ‌تاپ، Whisper محلی، Claude Haiku، TTS جیمی، پخش آمپ</td>
+              <td>~۱ هفته انباشته</td>
+              <td class="score">۱۰</td>
+              <td class="score">۷</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۲</td>
+              <td class="feature">وای‌فای پایدار، OTA سفت‌افزار، HTTP مثل /ptt و /price</td>
+              <td>~۲ روز</td>
+              <td class="score">۹</td>
+              <td class="score">۶</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۳</td>
+              <td class="feature">پروتکل TCP PLAY با قطعه‌بندی امن (جمله‌های بلند قطع نشوند)</td>
+              <td>~۲–۳ روز</td>
+              <td class="score">۱۰</td>
+              <td class="score">۷</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۴</td>
+              <td class="feature">چهرهٔ گوگلی بیکار، پلک نرم، نگاه ملایم، بدون کادر، SPI ۸۰MHz</td>
+              <td>~۲ روز</td>
+              <td class="score">۱۰</td>
+              <td class="score">۶</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۵</td>
+              <td class="feature">پلک پیش‌رندر شده (۸ فریم ۸۶×۸۶ RGB565) با setAddrWindow + writePixels — مسیر fillCircle حذف شد</td>
+              <td>~۱ روز</td>
+              <td class="score">۹</td>
+              <td class="score">۵</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۶</td>
+              <td class="feature">احساسات گوگلی با مورف نرم (~۵۵۰ms): خوشحال، بی‌حوصله، هیجان، خواب، غمگین</td>
+              <td>~۱ روز</td>
+              <td class="score">۹</td>
+              <td class="score">۵</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۷</td>
+              <td class="feature">کارت قیمت FreeSans Bold روی LCD (~۱۰ثانیه) + برگشت به چهره</td>
+              <td>~۱ روز</td>
+              <td class="score">۹</td>
+              <td class="score">۴</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۸</td>
+              <td class="feature">جستجوی وب Claude برای قیمت لحظه‌ای</td>
+              <td>چند ساعت</td>
+              <td class="score">۹</td>
+              <td class="score">۳</td>
+              <td>تمام</td>
+            </tr>
+            <tr>
+              <td class="num">۹</td>
+              <td class="feature">Whisper فارسی آماده‌سازی‌شده، لاگ مکالمه، گین بلندگو، شبیه‌ساز چشم مک</td>
+              <td>موجود</td>
+              <td class="score">۶–۸</td>
+              <td class="score">—</td>
+              <td>موجود (محور فروش فعلاً انگلیسی)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="exit"><strong>معیار خروج:</strong> مکالمهٔ پایدار انگلیسی روی سخت‌افزار واقعی — امروز برقرار است.</p>
+    </section>
+
+    <!-- Phase 1 -->
+    <section class="phase" id="phase1">
+      <h2>فاز یک — تثبیت برای نسخهٔ نمایشی قابل‌فروش <span class="badge next">بعدی</span></h2>
+      <p class="goal">کمتر از دو هفته کار متمرکز؛ رباتی که جلوی مشتری خجالت نکشد. اولویت‌ها به ترتیب اجرا.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>کار</th>
+              <th>میزان کار</th>
+              <th>ارزش</th>
+              <th>سختی</th>
+              <th>یادداشت</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">۱</td>
+              <td class="feature">پایداری صوتی/نمایشی در ۱۰ دور متوالی بدون گیر وای‌فای یا SPI</td>
+              <td>۲–۳ روز</td>
+              <td class="score">۱۰</td>
+              <td class="score">۵</td>
+              <td>اولویت فوری — فریمور فعلی</td>
+            </tr>
+            <tr>
+              <td class="num">۲</td>
+              <td class="feature">حالت فارسی کامل با سوئیچ یک‌خطی (Whisper فا + صدای فارسی + پرامپت)</td>
+              <td>۲ روز</td>
+              <td class="score">۹</td>
+              <td class="score">۴</td>
+              <td>بالا اگر فروش داخلی مهم است</td>
+            </tr>
+            <tr>
+              <td class="num">۳</td>
+              <td class="feature">راه‌اندازی یک‌دکمه‌ای دمو: استارت، چک وای‌فای، خوش‌آمد، چهره</td>
+              <td>۱ روز</td>
+              <td class="score">۸</td>
+              <td class="score">۳</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td class="num">۴</td>
+              <td class="feature">صفحهٔ خطای بامزه (چشم گیج + جملهٔ کوتاه) به‌جای صفحه خاموش</td>
+              <td>۰٫۵–۱ روز</td>
+              <td class="score">۷</td>
+              <td class="score">۳</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td class="num">۵</td>
+              <td class="feature">تجربهٔ آنباکسینگ: معرفی ثابت، ولوم خوب، راهنمای بوت</td>
+              <td>۱ روز + محتوا</td>
+              <td class="score">۸</td>
+              <td class="score">۲</td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="exit"><strong>معیار خروج:</strong> دموی ۵ دقیقه‌ای تکرارپذیر برای مهمان، بدون دخالت توسعه‌دهنده.</p>
+    </section>
+
+    <!-- Phase 2 — 10 ideas -->
+    <section class="phase" id="phase2">
+      <h2>فاز دو — شخصیت بامزه (۱۰ ایده به ترتیب نقشهٔ راه) <span class="badge fun">۲–۴ انجام شد</span></h2>
+      <p class="goal">
+        تبدیل از «گجت صوتی» به «همراه رومیزی دوست‌داشتنی».
+        آیتم‌های <strong>۲، ۳، ۴</strong> روی فریمور bringup پیاده و با OTA تست شده‌اند.
+        محیط تست فشرده: <code>pio run -e esp32dev_testday -t upload</code> (۵ دقیقه = ۲۴ ساعت مجازی).
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ایده</th>
+              <th>میزان کار</th>
+              <th>ارزش</th>
+              <th>سختی</th>
+              <th>نکته</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">۱</td>
+              <td class="feature">لمس روی سر → چشم‌ها قلب + صدای تپ کوتاه</td>
+              <td>۱–۲ روز</td>
+              <td class="score">۱۰</td>
+              <td class="score">۴</td>
+              <td>بعدی پیشنهادی — وایرال و کم‌هزینه</td>
+            </tr>
+            <tr>
+              <td class="num">۲</td>
+              <td class="feature">افکت صوتی کارتونی برای پلک / تعجب / خوشحالی</td>
+              <td>۱ روز</td>
+              <td class="score">۷</td>
+              <td class="score">۳</td>
+              <td><span class="badge done">تمام</span> تیک پلک + چیرپ هیجان + تن پایین غم + دینگ خوشحال</td>
+            </tr>
+            <tr>
+              <td class="num">۳</td>
+              <td class="feature">حالت‌های خلقی روزانه (خواب‌آلود، سرحال، چرت)</td>
+              <td>۲–۳ روز</td>
+              <td class="score">۹</td>
+              <td class="score">۵</td>
+              <td><span class="badge done">تمام</span> NTP/IRST؛ صبح بی‌حوصله، روز خوشحال، عصر هیجان، شب خواب؛ چرت بعد ۱۰ دقیقه سکوت</td>
+            </tr>
+            <tr>
+              <td class="num">۴</td>
+              <td class="feature">یادآور بامزه: وقت چای / استراحت با چشمک</td>
+              <td>۱–۲ روز</td>
+              <td class="score">۸</td>
+              <td class="score">۳</td>
+              <td><span class="badge done">تمام</span> هر ۴۵ دقیقه چیم صعودی + چهره هیجان ~۸ثانیه؛ ریست با PTT/قیمت</td>
+            </tr>
+            <tr>
+              <td class="num">۵</td>
+              <td class="feature">اسکین‌های فصلی نرم‌افزاری با OTA</td>
+              <td>~۲ روز + هر اسکین</td>
+              <td class="score">۹</td>
+              <td class="score">۴</td>
+              <td>خوب برای کمپین فروش</td>
+            </tr>
+            <tr>
+              <td class="num">۶</td>
+              <td class="feature">همگام تقویم: قبل میتینگ چهره جدی + بیپ</td>
+              <td>۲–۳ روز</td>
+              <td class="score">۸</td>
+              <td class="score">۵</td>
+              <td>تقویم مک / گوگل</td>
+            </tr>
+            <tr>
+              <td class="num">۷</td>
+              <td class="feature">واکنش به دست زدن / صدای محیط با چهره متعجب</td>
+              <td>۲ روز</td>
+              <td class="score">۸</td>
+              <td class="score">۶</td>
+              <td>میک روی برد یا هاست</td>
+            </tr>
+            <tr>
+              <td class="num">۸</td>
+              <td class="feature">حیوان خانگی مجازی: با سرزدن شادتر، با فراموشی اخم</td>
+              <td>۳ روز</td>
+              <td class="score">۱۰</td>
+              <td class="score">۶</td>
+              <td>پتانسیل وایرال</td>
+            </tr>
+            <tr>
+              <td class="num">۹</td>
+              <td class="feature">حالت جشن کوتاه برای آنباکسینگ و ریلز</td>
+              <td>۲ روز</td>
+              <td class="score">۹</td>
+              <td class="score">۵</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td class="num">۱۰</td>
+              <td class="feature">مینی‌بازی چشم‌تعقیب</td>
+              <td>۳–۴ روز</td>
+              <td class="score">۷</td>
+              <td class="score">۷</td>
+              <td>آخر فاز دو</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="exit">
+        <strong>معیار خروج:</strong> حداقل سه رفتار احساسی در دمو — لمس قلب، یک حالت خلقی، و یک اسکین یا یادآور.
+        <br />پیشرفت فعلی: <strong>حالت خلقی روزانه + یادآور چای + SFX کارتونی</strong> آماده‌اند؛ هنوز لمس سر / اسکین فصلی مانده.
+      </p>
+    </section>
+
+    <!-- Phase 3 -->
+    <section class="phase" id="phase3">
+      <h2>فاز سه — رشد محصول و تمایز <span class="badge grow">بعداً</span></h2>
+      <p class="goal">بعد از فروش اولیه عمق بده؛ الان همه را شروع نکن.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>کار</th>
+              <th>میزان کار</th>
+              <th>ارزش</th>
+              <th>سختی</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">۱</td>
+              <td class="feature">میکروفون روی خود ربات (بدون نیاز به لپ‌تاپ)</td>
+              <td>۱–۲ هفته</td>
+              <td class="score">۱۰</td>
+              <td class="score">۸</td>
+            </tr>
+            <tr>
+              <td class="num">۲</td>
+              <td class="feature">باتری و بی‌سیم واقعی رومیزی</td>
+              <td>چند هفته</td>
+              <td class="score">۹</td>
+              <td class="score">۸</td>
+            </tr>
+            <tr>
+              <td class="num">۳</td>
+              <td class="feature">اپ / پنل تنظیم صدا، زبان، اسکین، یادآورها</td>
+              <td>۱–۲ هفته</td>
+              <td class="score">۸</td>
+              <td class="score">۶</td>
+            </tr>
+            <tr>
+              <td class="num">۴</td>
+              <td class="feature">چندزبانه تمیز + پروفایل شخصیت قابل‌انتخاب</td>
+              <td>~۱ هفته</td>
+              <td class="score">۷</td>
+              <td class="score">۵</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="exit"><strong>معیار خروج:</strong> ربات به‌تنهایی روی میز کار کند و مالک بدون ترمینال تنظیمش کند.</p>
+    </section>
+
+    <!-- 30 days -->
+    <section class="phase" id="days30">
+      <h2>ترتیب پیشنهادی ۳۰ روز آینده</h2>
+      <div class="weeks">
+        <div class="week"><b>هفته ۱</b><span>پایداری ۱۰ دور، دموی یک‌دکمه‌ای، صفحهٔ خطای بامزه</span></div>
+        <div class="week"><b>هفته ۲</b><span>✅ افکت صوتی کارتونی + حالت خلقی روزانه + یادآور چای (انجام شد). بعدی: لمس سر با چشم قلب</span></div>
+        <div class="week"><b>هفته ۳</b><span>لمس سر / چشم قلب؛ ولوم و خوش‌آمد نهایی</span></div>
+        <div class="week"><b>هفته ۴</b><span>یک اسکین فصلی و ویدیوی کوتاه فروش</span></div>
+      </div>
+      <p class="callout">اگر فقط یک چیز این هفته بسازی: <strong>لمس سر با چشم قلب</strong> — بیشترین ارزش احساسی باقی‌مانده با کار کم.</p>
+    </section>
+
+    <!-- Summary -->
+    <section class="phase" id="summary">
+      <h2>جمع‌بندی برای علیرضا</h2>
+      <p style="margin:0;color:var(--muted)">
+        پایهٔ فنی آماده است؛ دیگر وقت ساختن موتور نیست، وقت ساختن رابطه است.
+        نقشه: <strong>اول نشکن</strong>، <strong>بعد بامزه شو</strong>، <strong>بعد مستقل شو</strong>.
+        هر فاز یک معیار خروج روشن دارد تا وسط کار گم نشوی.
+      </p>
+    </section>
+
+    <footer>
+      منبع: <code>scripts/robot_features_overview_fa.txt</code>
+      · صفحهٔ استاتیک بدون وابستگی خارجی
+    </footer>
+  </div>
+</body>
+</html>

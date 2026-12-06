@@ -5,6 +5,7 @@
 #include <ArduinoOTA.h>
 #include <math.h>
 #include <string.h>
+#include <time.h>
 #include <driver/i2s.h>
 #include <esp_system.h>
 #include <esp_heap_caps.h>
@@ -97,8 +98,31 @@ enum FaceEmotion : uint8_t {
   EMO_SAD,
   EMO_COUNT
 };
-static constexpr uint32_t FACE_EMOTION_MS = 5000;
 static constexpr uint32_t FACE_MORPH_MS = 550;  // smooth blend between emotions
+// Iran Standard Time (UTC+3:30) — used when FACE_FAST_DAY is off.
+static constexpr long FACE_TZ_OFFSET_SEC = 3 * 3600L + 30 * 60L;
+
+// Test env (pio -e esp32dev_testday): one virtual day = 5 real minutes (288×).
+// Real 45‑min tea → ~9.4s, real 10‑min nap → ~2.1s.
+#ifndef FACE_FAST_DAY
+#define FACE_FAST_DAY 0
+#endif
+#if FACE_FAST_DAY
+static constexpr uint32_t FACE_VIRTUAL_DAY_MS = 5UL * 60UL * 1000UL;
+static constexpr uint32_t FACE_DAY_SPEEDUP =
+    (24UL * 60UL * 60UL * 1000UL) / FACE_VIRTUAL_DAY_MS;  // 288
+static constexpr uint32_t FACE_TEA_MS =
+    (45UL * 60UL * 1000UL) / FACE_DAY_SPEEDUP;
+static constexpr uint32_t FACE_TEA_HOLD_MS = 2500;
+static constexpr uint32_t FACE_IDLE_NAP_MS =
+    (10UL * 60UL * 1000UL) / FACE_DAY_SPEEDUP;
+static constexpr uint32_t FACE_MOOD_CHECK_MS = 400;
+#else
+static constexpr uint32_t FACE_TEA_MS = 45UL * 60UL * 1000UL;
+static constexpr uint32_t FACE_TEA_HOLD_MS = 8000;
+static constexpr uint32_t FACE_IDLE_NAP_MS = 10UL * 60UL * 1000UL;
+static constexpr uint32_t FACE_MOOD_CHECK_MS = 20000;
+#endif
 
 // Continuous face knobs — lerped during emotion morphs.
 struct EmotionStyle {
@@ -125,6 +149,14 @@ static FaceEmotion g_emotion_to = EMO_HAPPY;
 static bool g_emotion_morphing = false;
 static uint32_t g_morph_start_ms = 0;
 static EmotionStyle g_style = {};
+static uint32_t g_last_activity_ms = 0;
+static uint32_t g_next_tea_ms = 0;
+static uint32_t g_reminder_until_ms = 0;
+static uint32_t g_mood_check_ms = 0;
+#if FACE_FAST_DAY
+static uint32_t g_fast_day_epoch_ms = 0;
+static int g_fast_hour_logged = -1;
+#endif
 // Subtle gaze — pupils drift toward random nearby targets.
 static float g_look_x = 0.0f;
 static float g_look_y = 0.0f;
@@ -149,6 +181,12 @@ static void face_update_look(uint32_t now);
 static void face_tick();
 static void face_begin_morph(FaceEmotion next);
 static void face_apply_style();
+static void face_note_activity();
+static void face_sfx_blink();
+static void face_sfx_emotion(FaceEmotion e);
+static void face_sfx_tea();
+static FaceEmotion face_tod_emotion();
+static FaceEmotion face_desired_emotion(uint32_t now);
 static float face_effective_blink(float blink01);
 static EmotionStyle face_style_for(FaceEmotion e);
 static EmotionStyle face_style_lerp(const EmotionStyle& a, const EmotionStyle& b, float t);
@@ -265,6 +303,9 @@ static void wifi_ota_begin() {
   Serial.println("WIFI connected");
   Serial.print("WIFI: ok ip=");
   Serial.println(WiFi.localIP());
+  // Local wall clock for daily moods (IRST = UTC+3:30).
+  configTime(FACE_TZ_OFFSET_SEC, 0, "pool.ntp.org", "time.nist.gov");
+  Serial.println("NTP: sync started (IRST)");
   ArduinoOTA.setHostname(OTA_HOSTNAME);
   ArduinoOTA.setPassword(OTA_PASSWORD);
   ArduinoOTA.begin();
@@ -379,21 +420,49 @@ static void speaker_write_mono(const int16_t* pcm, int n) {
   }
 }
 
-static void speaker_beep(float hz, uint32_t ms) {
+static void speaker_beep_amp(float hz, uint32_t ms, float amp) {
+  if (!g_spk_ok || ms == 0) return;
   const int n = (SAMPLE_RATE * (int)ms) / 1000;
   int16_t buf[256];
   float ph = 0;
   const float step = 2.0f * (float)M_PI * hz / (float)SAMPLE_RATE;
+  const float a = amp;
   int left = n;
   while (left > 0) {
     const int chunk = min(256, left);
     for (int i = 0; i < chunk; ++i) {
-      buf[i] = (int16_t)(sinf(ph) * 9000.0f);
+      buf[i] = (int16_t)(sinf(ph) * a);
       ph += step;
     }
     speaker_write_mono(buf, chunk);
     left -= chunk;
   }
+}
+
+static void speaker_beep(float hz, uint32_t ms) {
+  speaker_beep_amp(hz, ms, 9000.0f);
+}
+
+// Phase-2 cartoon SFX (short; blocks briefly on the amp).
+static void face_sfx_blink() {
+  speaker_beep_amp(1400.0f, 28, 4500.0f);
+}
+
+static void face_sfx_emotion(FaceEmotion e) {
+  if (e == EMO_EXCITED) {
+    speaker_beep_amp(880.0f, 45, 7000.0f);
+    speaker_beep_amp(1320.0f, 55, 7500.0f);
+  } else if (e == EMO_SAD) {
+    speaker_beep_amp(420.0f, 90, 6500.0f);
+  } else if (e == EMO_HAPPY) {
+    speaker_beep_amp(990.0f, 40, 5500.0f);
+  }
+}
+
+static void face_sfx_tea() {
+  speaker_beep_amp(660.0f, 50, 7000.0f);
+  speaker_beep_amp(880.0f, 50, 7500.0f);
+  speaker_beep_amp(1175.0f, 70, 8000.0f);
 }
 
 // Proportional FreeSans — y is baseline (Adafruit GFX custom-font convention).
@@ -546,6 +615,66 @@ static void face_apply_style() {
   }
 }
 
+static void face_note_activity() {
+  g_last_activity_ms = millis();
+  // Push next tea reminder out from this interaction.
+  g_next_tea_ms = g_last_activity_ms + FACE_TEA_MS;
+}
+
+#if FACE_FAST_DAY
+// Virtual clock: millis epoch wraps every FACE_VIRTUAL_DAY_MS (= 24h).
+static float face_virtual_hour() {
+  if (g_fast_day_epoch_ms == 0) g_fast_day_epoch_ms = millis();
+  const uint32_t in_day = (millis() - g_fast_day_epoch_ms) % FACE_VIRTUAL_DAY_MS;
+  return 24.0f * (float)in_day / (float)FACE_VIRTUAL_DAY_MS;
+}
+#endif
+
+static FaceEmotion face_tod_emotion() {
+  int h = 12;
+#if FACE_FAST_DAY
+  const float vh = face_virtual_hour();
+  h = (int)vh;
+  if (h != g_fast_hour_logged) {
+    g_fast_hour_logged = h;
+    Serial.printf("FACE FAST-DAY: virtual %02d:%02d (5min=24h)\n", h,
+                  (int)((vh - (float)h) * 60.0f));
+  }
+#else
+  time_t now_sec = time(nullptr);
+  if (now_sec < 1700000000LL) {
+    // NTP not ready yet — stay cheerful.
+    return EMO_HAPPY;
+  }
+  struct tm ti;
+  localtime_r(&now_sec, &ti);
+  h = ti.tm_hour;
+#endif
+  if (h < 6) return EMO_SLEEP;     // late night
+  if (h < 10) return EMO_BORED;    // morning sleepy
+  if (h < 17) return EMO_HAPPY;    // daytime
+  if (h < 21) return EMO_EXCITED;  // evening
+  return EMO_SLEEP;                // wind-down
+}
+
+static FaceEmotion face_desired_emotion(uint32_t now) {
+  // Tea/break reminder wins while active.
+  if (g_reminder_until_ms != 0 && (int32_t)(now - g_reminder_until_ms) < 0) {
+    return EMO_EXCITED;
+  }
+#if !FACE_FAST_DAY
+  // Quiet desk → nap. Disabled in FAST_DAY — scaled nap (~2s) was forcing
+  // sleep over the whole compressed day cycle.
+  if (g_last_activity_ms != 0 &&
+      (now - g_last_activity_ms) >= FACE_IDLE_NAP_MS) {
+    return EMO_SLEEP;
+  }
+#else
+  (void)now;
+#endif
+  return face_tod_emotion();
+}
+
 static void face_begin_morph(FaceEmotion next) {
   if (next == g_emotion && !g_emotion_morphing) return;
   g_emotion_from = g_emotion;
@@ -557,6 +686,7 @@ static void face_begin_morph(FaceEmotion next) {
     g_blink_phase = BLINK_WAIT;
     g_blink_amount = 0.0f;
   }
+  face_sfx_emotion(next);
   Serial.printf("FACE: morph %s -> %s\n", face_emotion_name(g_emotion_from),
                 face_emotion_name(g_emotion_to));
 }
@@ -696,13 +826,28 @@ static void face_reset_blink() {
   if (g_emotion_since_ms == 0) g_emotion_since_ms = millis();
 }
 
-// Restart idle face on happy and begin a fresh 5s emotion cycle.
+// Restart idle face from time-of-day mood (Phase 2 daily moods).
 static void face_start_idle() {
   g_emotion_morphing = false;
-  g_emotion = EMO_HAPPY;
-  g_emotion_from = g_emotion_to = EMO_HAPPY;
+  g_reminder_until_ms = 0;
+#if FACE_FAST_DAY
+  // First idle after boot starts at virtual 07:00 (morning bored), not midnight sleep.
+  if (g_fast_day_epoch_ms == 0) {
+    const uint32_t start_offset =
+        (uint32_t)((7.0f / 24.0f) * (float)FACE_VIRTUAL_DAY_MS);
+    g_fast_day_epoch_ms = millis() - start_offset;
+    g_fast_hour_logged = -1;
+    Serial.printf(
+        "FACE FAST-DAY: ON — 5 min = 24 h, start ~07:00 (tea~%lus, nap off)\n",
+        (unsigned long)(FACE_TEA_MS / 1000UL));
+  }
+#endif
+  face_note_activity();
+  g_emotion = face_desired_emotion(millis());
+  g_emotion_from = g_emotion_to = g_emotion;
   g_emotion_since_ms = millis();
-  g_style = face_style_for(EMO_HAPPY);
+  g_mood_check_ms = millis();
+  g_style = face_style_for(g_emotion);
   face_reset_blink();
   draw_face(g_blink_amount);
 }
@@ -742,6 +887,9 @@ static void face_tick() {
   if (WiFi.status() != WL_CONNECTED) return;
 
   const uint32_t now = millis();
+  if (g_last_activity_ms == 0) face_note_activity();
+  if (g_next_tea_ms == 0) g_next_tea_ms = now + FACE_TEA_MS;
+  if (g_mood_check_ms == 0) g_mood_check_ms = now;
 
   // Finish / advance emotion morph (~550 ms smoothstep blend).
   if (g_emotion_morphing) {
@@ -756,19 +904,48 @@ static void face_tick() {
       draw_face_features(g_blink_amount);
       Serial.printf("FACE: now %s\n", face_emotion_name(g_emotion));
     } else if ((now - g_face_last_draw_ms) >= 30) {
-      // ~33 FPS morph redraw of mouth/eyes/blush.
       draw_face_features(g_blink_amount);
     }
     return;
   }
 
-  // Hold each emotion 5s, then morph to the next.
-  if (g_emotion_since_ms == 0) g_emotion_since_ms = now;
-  if ((now - g_emotion_since_ms) >= FACE_EMOTION_MS) {
-    const FaceEmotion next = (FaceEmotion)((g_emotion + 1) % EMO_COUNT);
-    face_begin_morph(next);
-    draw_face_features(g_blink_amount);
-    return;
+  // Tea/break reminder (Phase 2 #4): chime + excited face for a few seconds.
+  if (g_reminder_until_ms != 0 && (int32_t)(now - g_reminder_until_ms) >= 0) {
+    g_reminder_until_ms = 0;
+    g_next_tea_ms = now + FACE_TEA_MS;
+    const FaceEmotion back = face_desired_emotion(now);
+    if (back != g_emotion) {
+      face_begin_morph(back);
+      draw_face_features(g_blink_amount);
+      return;
+    }
+  } else if (g_reminder_until_ms == 0 &&
+             (int32_t)(now - g_next_tea_ms) >= 0 &&
+             !g_price_showing) {
+    g_reminder_until_ms = now + FACE_TEA_HOLD_MS;
+    g_next_tea_ms = now + FACE_TEA_MS;
+    face_sfx_tea();
+    Serial.println("FACE: tea/break reminder");
+    if (g_emotion != EMO_EXCITED) {
+      face_begin_morph(EMO_EXCITED);
+      draw_face_features(g_blink_amount);
+      return;
+    }
+  }
+
+  // Daily mood + idle nap (Phase 2 #3) — poll every ~20s.
+  if ((now - g_mood_check_ms) >= FACE_MOOD_CHECK_MS) {
+    g_mood_check_ms = now;
+    // Don't override an active tea reminder face.
+    if (g_reminder_until_ms == 0 ||
+        (int32_t)(now - g_reminder_until_ms) >= 0) {
+      const FaceEmotion want = face_desired_emotion(now);
+      if (want != g_emotion) {
+        face_begin_morph(want);
+        draw_face_features(g_blink_amount);
+        return;
+      }
+    }
   }
 
   const uint32_t elapsed = now - g_blink_phase_start_ms;
@@ -783,6 +960,7 @@ static void face_tick() {
           g_blink_phase = BLINK_CLOSE;
           g_blink_phase_start_ms = now;
           g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
+          face_sfx_blink();  // Phase 2 #2 cartoon blink tick
         }
         break;
       case BLINK_CLOSE: {
@@ -987,6 +1165,7 @@ static void http_begin() {
     value.toCharArray(g_price_value, sizeof(g_price_value));
     g_price_showing = true;
     g_price_until_ms = millis() + 10000;  // then back to blinking face
+    face_note_activity();
     draw_price(g_price_title, g_price_value);
     g_http.send(200, "text/plain", "OK");
   });
@@ -1129,6 +1308,7 @@ void loop() {
     (void)held;
 
     g_ptt_pending = true;
+    face_note_activity();
     g_speak_until_ms = millis() + 10000;  // SPEAK screen auto-clears
     draw_status2("SPEAK", "5 seconds");
     if (g_spk_ok) {
