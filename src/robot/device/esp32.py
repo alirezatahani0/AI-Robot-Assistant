@@ -50,7 +50,7 @@ class Esp32Speaker(Speaker):
         self,
         host: str | None = None,
         port: int | None = None,
-        timeout_sec: float = 30.0,
+        timeout_sec: float = 60.0,
     ) -> None:
         self.host = (host or DEFAULT_ESP_HOST).strip()
         self.port = int(port if port is not None else DEFAULT_PLAY_PORT)
@@ -85,7 +85,7 @@ class Esp32Speaker(Speaker):
             x_new = np.linspace(0.0, 1.0, num=new_n, endpoint=False)
             samples = np.interp(x_new, x_old, samples).astype(np.float32)
 
-        gain = float(os.environ.get("ROBOT_ESP_GAIN", "0.30"))
+        gain = float(os.environ.get("ROBOT_ESP_GAIN", "0.45"))
         x = np.asarray(samples, dtype=np.float32) * gain
         fade = min(256, max(1, len(x) // 20))
         if len(x) > fade * 2:
@@ -94,7 +94,9 @@ class Esp32Speaker(Speaker):
             x[-fade:] *= ramp[::-1]
         clipped = np.clip(x, -1.0, 1.0)
         pcm = np.round(clipped * 32767.0).astype("<i2").tobytes()
-        max_bytes = 16_000 * 2 * 3
+        # Firmware streams to the amp; keep a safety cap so a runaway TTS
+        # cannot pin the TCP session forever (must stay ≤ PLAY_MAX_BYTES).
+        max_bytes = 16_000 * 2 * 30
         if len(pcm) > max_bytes:
             pcm = pcm[: max_bytes - (max_bytes % 2)]
         header = b"PLAY" + struct.pack("<I", len(pcm))
@@ -133,7 +135,8 @@ class Esp32Speaker(Speaker):
             for off in range(0, len(view), 2048):
                 sock.sendall(view[off : off + 2048])
 
-            done = _recv_line(sock, 15.0)
+            # OK arrives after streamed playback finishes (realtime).
+            done = _recv_line(sock, max(self.timeout_sec, 45.0))
             if done != "OK":
                 raise OSError(f"ESP play finished with {done!r}, expected 'OK'")
 

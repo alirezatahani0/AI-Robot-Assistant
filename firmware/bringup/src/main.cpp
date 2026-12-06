@@ -55,10 +55,10 @@ static int16_t* g_pcm = nullptr;
 static int g_pcm_cap = 0;
 static int g_pcm_count = 0;
 static bool g_wav_ready = false;
-// Dedicated TTS RX buffer (avoid malloc/free mid-TCP — that caused Broken pipe / MEM).
-// Keep ≤3s so classic ESP32 DRAM still has room after Wi‑Fi + TFT + I2S.
-static constexpr uint32_t PLAY_MAX_BYTES = (uint32_t)SAMPLE_RATE * 2 * 3;  // 3s ≈ 96 KiB
-static int16_t* g_play_buf = nullptr;
+// Stream TTS: small static chunk buffer (no large heap alloc). Cap length only.
+static constexpr uint32_t PLAY_MAX_BYTES = (uint32_t)SAMPLE_RATE * 2 * 30;  // 30s
+static constexpr int PLAY_CHUNK_SAMPLES = 1024;  // 64 ms @ 16 kHz
+static int16_t g_play_chunk[PLAY_CHUNK_SAMPLES];
 // Host polls GET /ptt — BOOT press arms one laptop-mic listen turn.
 static volatile bool g_ptt_pending = false;
 static uint32_t g_speak_until_ms = 0;
@@ -94,7 +94,7 @@ static bool read_exact(WiFiClient& client, uint8_t* dst, size_t n, uint32_t time
 }
 
 // Laptop pushes TTS: magic "PLAY" + uint32 LE byte length + int16 LE mono @ 16 kHz.
-// Handshake: after header OK → "RECV\n", then body, then "OK\n", then play offline.
+// Handshake: header OK → "RECV\n", then stream body to the amp in chunks, then "OK\n".
 static void play_server_poll() {
   if (!g_spk_ok) return;
   WiFiClient client = g_play_server.available();
@@ -113,11 +113,6 @@ static void play_server_poll() {
   }
   const uint32_t nbytes =
       (uint32_t)hdr[4] | ((uint32_t)hdr[5] << 8) | ((uint32_t)hdr[6] << 16) | ((uint32_t)hdr[7] << 24);
-  if (!g_play_buf) {
-    client.print("MEM\n");
-    client.stop();
-    return;
-  }
   if (nbytes == 0 || nbytes > PLAY_MAX_BYTES || (nbytes & 1)) {
     client.print("ERR\n");
     client.stop();
@@ -127,27 +122,38 @@ static void play_server_poll() {
   client.print("RECV\n");
   client.flush();
 
-  if (!read_exact(client, (uint8_t*)g_play_buf, nbytes, 20000)) {
-    client.print("ERR\n");
-    client.stop();
-    draw_status2("READY", "BOOT=talk");
-    return;
-  }
-
-  client.print("OK\n");
-  client.flush();
-  client.stop();
-  delay(10);
-
-  draw_status("PLAY");
+  // No TFT draw here — start draining PCM immediately so TCP doesn't stall.
   if (g_mic_ok) {
     i2s_stop(I2S_NUM_0);
   }
   i2s_zero_dma_buffer(I2S_NUM_1);
 
-  speaker_write_mono(g_play_buf, (int)(nbytes / sizeof(int16_t)));
-  int16_t z[128] = {0};
-  speaker_write_mono(z, 128);
+  uint32_t got = 0;
+  bool ok = true;
+  // Per-chunk timeout: enough for Wi‑Fi stalls; overall capped by PLAY_MAX.
+  const uint32_t chunk_timeout_ms = 8000;
+  while (got < nbytes) {
+    uint32_t want = nbytes - got;
+    if (want > (uint32_t)(PLAY_CHUNK_SAMPLES * 2)) {
+      want = (uint32_t)(PLAY_CHUNK_SAMPLES * 2);
+    }
+    if (!read_exact(client, (uint8_t*)g_play_chunk, want, chunk_timeout_ms)) {
+      ok = false;
+      break;
+    }
+    speaker_write_mono(g_play_chunk, (int)(want / sizeof(int16_t)));
+    got += want;
+  }
+
+  if (ok) {
+    int16_t z[128] = {0};
+    speaker_write_mono(z, 128);
+    client.print("OK\n");
+  } else {
+    client.print("ERR\n");
+  }
+  client.flush();
+  client.stop();
 
   if (g_mic_ok) {
     i2s_start(I2S_NUM_0);
@@ -553,17 +559,10 @@ void setup() {
     draw_status("WIFI?");
   }
 
-  // Prefer play buffer over unused echo PCM (BOOT no longer records onboard mic).
-  g_play_buf = (int16_t*)heap_caps_malloc(PLAY_MAX_BYTES, MALLOC_CAP_8BIT);
-  if (!g_play_buf) {
-    Serial.printf("PLAY: buffer alloc failed need=%u free=%u\n",
-                  (unsigned)PLAY_MAX_BYTES, (unsigned)ESP.getFreeHeap());
-  } else {
-    Serial.printf("PLAY: buffer ok %u bytes free=%u\n",
-                  (unsigned)PLAY_MAX_BYTES, (unsigned)ESP.getFreeHeap());
-  }
-  const bool buf_ok = true;  // echo buffer optional; PTT uses laptop mic
-  (void)alloc_pcm_buffer;    // keep symbol for echo helpers if re-enabled
+  // Echo PCM buffer unused while BOOT uses laptop mic; keep helper linked.
+  (void)alloc_pcm_buffer;
+  Serial.printf("PLAY: stream chunks %d samples free=%u\n",
+                PLAY_CHUNK_SAMPLES, (unsigned)ESP.getFreeHeap());
   g_mic_ok = mic_begin();
   g_spk_ok = speaker_begin();
 
@@ -578,8 +577,6 @@ void setup() {
 
   if (WiFi.status() != WL_CONNECTED) {
     draw_status2("READY", "no wifi");
-  } else if (!buf_ok) {
-    draw_status2("READY", "MEM?");
   } else {
     draw_status2("READY", "BOOT=talk");
   }
