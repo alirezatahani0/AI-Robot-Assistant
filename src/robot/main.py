@@ -1,4 +1,4 @@
-"""CLI entrypoint: laptop mic → STT (Farsi) → optional stub agent → TTS."""
+"""CLI entrypoint: laptop mic → STT (English) → agent → TTS."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 import time
 import webbrowser
 
-from robot.agent import StubAgent
+from robot.agent import ClaudeAgent, StubAgent
 from robot.device import (
     DEFAULT_INMP441_PINS,
     DEFAULT_MAX98357A_PINS,
@@ -17,11 +17,13 @@ from robot.device import (
     ST7789_WIDTH,
     DeviceError,
     Esp32Display,
+    Esp32Speaker,
     LaptopDisplay,
     LaptopMicrophone,
     LaptopSpeaker,
     describe_host,
 )
+from robot.conversation_log import ConversationLog, DEFAULT_LOG_PATH
 from robot.dictation import LiveDictation
 from robot.display import run_eye_demo
 from robot.live_view import LiveView
@@ -33,24 +35,48 @@ from robot.tts import MockTTS, SystemTTS, TtsError
 
 def build_pipeline(args: argparse.Namespace) -> VoicePipeline:
     mic = LaptopMicrophone()
-    speaker = LaptopSpeaker()
+
+    speaker_kind = getattr(args, "speaker", "laptop")
+    if speaker_kind == "esp32":
+        speaker = Esp32Speaker.from_url(
+            getattr(args, "esp_url", None)
+            or os.environ.get("ROBOT_ESP_URL", "")
+            or os.environ.get("ROBOT_ESP_HOST", "192.168.0.102")
+        )
+        print(f"Speaker: ESP32 @ {speaker.host}:{speaker.port}", flush=True)
+    else:
+        speaker = LaptopSpeaker()
 
     if args.stt == "mock":
         stt = MockSTT(canned=args.mock_text)
     else:
         stt = FasterWhisperSTT(model_size=args.whisper_model, language=args.language)
+        print(
+            f"STT: loading {args.whisper_model} ({args.language})…",
+            flush=True,
+        )
+        stt.warmup()
+        print("STT: ready", flush=True)
 
     if args.tts == "mock":
         tts = MockTTS()
     else:
         tts = SystemTTS(voice=args.voice)
 
+    agent_kind = getattr(args, "agent", "stub")
+    if agent_kind == "claude":
+        agent = ClaudeAgent()
+        print(f"Agent: Claude ({agent.model})", flush=True)
+    else:
+        agent = StubAgent()
+        print("Agent: StubAgent", flush=True)
+
     return VoicePipeline(
         microphone=mic,
         speaker=speaker,
         stt=stt,
         tts=tts,
-        agent=StubAgent(),
+        agent=agent,
     )
 
 
@@ -84,7 +110,8 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(
         f"STT backend: {args.stt} (whisper model={args.whisper_model}, language={args.language})"
     )
-    print("Agent: StubAgent (skipped by `robot listen`)")
+    print("Agent: StubAgent | Claude (`--agent claude`, needs ANTHROPIC_API_KEY)")
+    print("Speaker: laptop | esp32 (`--speaker esp32 --esp-url http://IP`)")
     print(f"LCD simulator: {ST7789_WIDTH}×{ST7789_HEIGHT} ST7789 (`robot eyes`)")
     print("ST7789 → ESP32 wiring (module SCL/SDA = SPI SCK/MOSI, not I2C):")
     for module, signal, gpio in DEFAULT_ST7789_PINS.as_table_rows():
@@ -135,45 +162,59 @@ def cmd_eyes(args: argparse.Namespace) -> int:
 
 def cmd_once(args: argparse.Namespace) -> int:
     pipeline = build_pipeline(args)
+    log = ConversationLog(getattr(args, "log_file", None) or DEFAULT_LOG_PATH)
 
     if args.text is not None:
         user = args.text.strip()
         if not user:
             print("Empty text; nothing to do.", file=sys.stderr)
+            log.close()
             return 1
-        print(f"You: {user}")
         result = pipeline.run_text_turn(user)
+        log.record(result, source="text")
     elif args.file:
         try:
             chunk = load_wav_mono(args.file)
         except DeviceError as exc:
             print(f"Error: {exc}", file=sys.stderr)
+            log.close()
             return 1
         print(f"Loaded {args.file} ({chunk.duration_sec:.2f}s @ {chunk.sample_rate} Hz)")
         result = pipeline.run_audio_turn(chunk)
+        log.record(result, source="file")
     else:
         print(f"Listening for {args.duration:g}s …")
         try:
             chunk = pipeline.listen_once(duration_sec=args.duration)
         except DeviceError as exc:
             print(f"Error: {exc}", file=sys.stderr)
+            log.close()
             return 1
         result = pipeline.run_audio_turn(chunk)
+        log.record(result, source="voice")
 
-    if result.skipped:
-        print(f"Skipped: {result.reason}", file=sys.stderr)
-        return 2
-
-    if result.user_text:
-        print(f"Heard: {result.user_text}")
-    print(f"Robot: {result.reply_text}")
-    return 0
+    log.close()
+    return 2 if result.skipped else 0
 
 
 def cmd_loop(args: argparse.Namespace) -> int:
     pipeline = build_pipeline(args)
-    print("Robot voice loop. Ctrl+C to quit.")
-    print("Modes: speak after the beep prompt, or type when using --text-loop.\n")
+    log = ConversationLog(getattr(args, "log_file", None) or DEFAULT_LOG_PATH)
+    use_ptt = (
+        not args.text_loop
+        and not getattr(args, "auto_listen", False)
+        and isinstance(pipeline.speaker, Esp32Speaker)
+    )
+    print("Robot voice loop. Ctrl+C to quit.", flush=True)
+    if args.text_loop:
+        print("Mode: type text turns.\n", flush=True)
+    elif use_ptt:
+        print(
+            f"Mode: press ESP BOOT → laptop mic {args.duration:g}s → agent → ESP speaker.\n",
+            flush=True,
+        )
+    else:
+        print("Mode: auto-listen each turn.\n", flush=True)
 
     try:
         while True:
@@ -184,35 +225,45 @@ def cmd_loop(args: argparse.Namespace) -> int:
                     print()
                     break
                 if not user:
-                    print("(empty input — type something or Ctrl+C to quit)")
+                    print("(empty input — type something or Ctrl+C to quit)", flush=True)
                     continue
                 if user.lower() in {"quit", "exit", "q"}:
                     pipeline.speak("Goodbye!")
                     break
                 result = pipeline.run_text_turn(user)
+                log.record(result, source="text")
             else:
-                print(f"Listening for {args.duration:g}s …")
+                if use_ptt:
+                    assert isinstance(pipeline.speaker, Esp32Speaker)
+                    print("Waiting for BOOT…", flush=True)
+                    pipeline.speaker.wait_push_to_talk()
+                    print("BOOT pressed.", flush=True)
+                print(f"Listening for {args.duration:g}s — speak now…", flush=True)
                 try:
                     chunk = pipeline.listen_once(duration_sec=args.duration)
                 except DeviceError as exc:
-                    print(f"Error: {exc}", file=sys.stderr)
-                    print("Tip: retry, check mic permissions, or pass --text-loop.")
+                    print(f"Error: {exc}", file=sys.stderr, flush=True)
+                    print("Tip: retry, check mic permissions, or pass --text-loop.", flush=True)
                     continue
+                print(
+                    f"Recorded {chunk.duration_sec:.1f}s — transcribing…",
+                    flush=True,
+                )
                 result = pipeline.run_audio_turn(chunk)
+                log.record(result, source="voice")
+                print("Turn done. Waiting for next BOOT…", flush=True)
 
             if result.skipped:
-                print(f"Skipped: {result.reason}")
                 continue
-            if result.user_text:
-                print(f"Heard: {result.user_text}")
-            print(f"Robot: {result.reply_text}")
             if result.reply_text.lower().rstrip("!") == "goodbye":
                 break
     except KeyboardInterrupt:
-        print("\nStopped.")
+        print("\nStopped.", flush=True)
     except (SttError, TtsError) as exc:
         print(f"Fatal: {exc}", file=sys.stderr)
+        log.close()
         return 1
+    log.close()
     return 0
 
 
@@ -232,7 +283,7 @@ def cmd_listen(args: argparse.Namespace) -> int:
         stt = MockSTT(canned=args.mock_text)
     else:
         print(
-            f"Loading Farsi STT (model={args.whisper_model}, language={args.language})…",
+            f"Loading STT (model={args.whisper_model}, language={args.language})…",
             flush=True,
         )
         stt = FasterWhisperSTT(
@@ -380,12 +431,12 @@ def _add_backend_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--whisper-model",
         default=os.environ.get("ROBOT_WHISPER_MODEL", DEFAULT_MODEL),
-        help="faster-whisper model (default: Farsi fine-tuned large-v3; stock small/medium garble Persian). Env: ROBOT_WHISPER_MODEL",
+        help="faster-whisper model (default: base.en). Env: ROBOT_WHISPER_MODEL",
     )
     parser.add_argument(
         "--language",
-        default=os.environ.get("ROBOT_LANGUAGE", "fa"),
-        help="STT language (default: fa). Use auto to let Whisper guess. Env: ROBOT_LANGUAGE",
+        default=os.environ.get("ROBOT_LANGUAGE", "en"),
+        help="STT language (default: en). Use auto to let Whisper guess. Env: ROBOT_LANGUAGE",
     )
     parser.add_argument(
         "--tts",
@@ -399,12 +450,29 @@ def _add_backend_flags(parser: argparse.ArgumentParser) -> None:
         default="hello robot",
         help="Canned transcript when --stt mock",
     )
+    parser.add_argument(
+        "--agent",
+        choices=("stub", "claude"),
+        default=os.environ.get("ROBOT_AGENT", "stub"),
+        help="Brain backend (default: stub). Use claude with ANTHROPIC_API_KEY. Env: ROBOT_AGENT",
+    )
+    parser.add_argument(
+        "--speaker",
+        choices=("laptop", "esp32"),
+        default=os.environ.get("ROBOT_SPEAKER", "esp32"),
+        help="Where to play TTS (default: esp32). Env: ROBOT_SPEAKER",
+    )
+    parser.add_argument(
+        "--esp-url",
+        default=os.environ.get("ROBOT_ESP_URL") or os.environ.get("ROBOT_ESP_HOST"),
+        help="ESP32 host for --speaker esp32 (e.g. 192.168.0.102). Env: ROBOT_ESP_URL",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="robot",
-        description="Phase-1 robot host: mic → Farsi STT (listen) or STT → stub agent → TTS",
+        description="Phase-1 robot host: mic → English STT → agent → TTS (ESP or laptop)",
     )
     _add_backend_flags(parser)
 
@@ -415,8 +483,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_backend_flags(p_status)
     p_status.set_defaults(func=cmd_status)
 
+    def _add_log_flag(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--log-file",
+            default=os.environ.get("ROBOT_LOG_FILE", str(DEFAULT_LOG_PATH)),
+            help="Append You/STT/Agent turns as JSONL (default: logs/conversation.jsonl)",
+        )
+
     p_once = sub.add_parser("once", help="Single listen→reply→speak turn")
     _add_backend_flags(p_once)
+    _add_log_flag(p_once)
     p_once.add_argument("--duration", type=float, default=4.0, help="Mic seconds")
     p_once.add_argument("--text", type=str, default=None, help="Skip mic; use this text")
     p_once.add_argument("--file", type=str, default=None, help="Transcribe this WAV instead of mic")
@@ -424,17 +500,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_loop = sub.add_parser("loop", help="Repeated turns until quit")
     _add_backend_flags(p_loop)
+    _add_log_flag(p_loop)
     p_loop.add_argument("--duration", type=float, default=4.0, help="Mic seconds per turn")
     p_loop.add_argument(
         "--text-loop",
         action="store_true",
         help="Type text instead of using the mic (good for headless)",
     )
+    p_loop.add_argument(
+        "--auto-listen",
+        action="store_true",
+        help="Listen every turn without waiting for ESP BOOT (default is BOOT push-to-talk)",
+    )
     p_loop.set_defaults(func=cmd_loop)
 
     p_listen = sub.add_parser(
         "listen",
-        help="Live mic dictation in Farsi — print text as you speak, no agent",
+        help="Live mic dictation — print text as you speak, no agent",
     )
     _add_backend_flags(p_listen)
     p_listen.add_argument(

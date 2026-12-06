@@ -80,8 +80,8 @@ def test_listen_warns_when_mic_delivers_digital_silence(monkeypatch, capsys) -> 
     assert "Privacy" in err
 
 
-def test_listen_command_defaults_to_farsi_and_skips_agent() -> None:
+def test_listen_command_defaults_to_english_and_skips_agent() -> None:
     parser = build_parser()
     args = parser.parse_args(["listen"])
     assert args.command == "listen"
-    assert args.language == "fa"
+    assert args.language == "en"

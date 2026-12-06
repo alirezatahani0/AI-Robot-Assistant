@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 import queue
 import shutil
@@ -25,6 +26,23 @@ def _input_device_names() -> list[str]:
     except Exception as exc:  # noqa: BLE001 — surface host audio quirks
         raise DeviceError(f"Could not query audio input devices: {exc}") from exc
     return names
+
+
+def _default_input_device_id() -> int | None:
+    """Pick MacBook built-in mic when present; else PortAudio default."""
+    try:
+        for idx, info in enumerate(sd.query_devices()):
+            if int(info.get("max_input_channels", 0)) <= 0:
+                continue
+            name = str(info.get("name", "")).lower()
+            if "macbook" in name and "microphone" in name:
+                return idx
+        default = sd.default.device
+        if isinstance(default, (list, tuple)):
+            return int(default[0]) if default[0] is not None else None
+        return int(default) if default is not None else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _output_device_names() -> list[str]:
@@ -56,30 +74,61 @@ class LaptopMicrophone(Microphone):
                 "with --text / --file to skip live capture."
             )
 
-        frames = int(duration_sec * sample_rate)
+        # Prefer the built-in MacBook mic; record at its native rate then resample.
+        # Opening at 16 kHz often never engages the real device (no orange mic dot).
+        device_id = int(os.environ.get("ROBOT_MIC_DEVICE", "-1"))
+        if device_id < 0:
+            device_id = _default_input_device_id()
         try:
-            # sounddevice returns float32 in [-1, 1]
-            data = sd.rec(
-                frames,
-                samplerate=sample_rate,
+            info = sd.query_devices(device_id, "input")
+            native_rate = int(info.get("default_samplerate") or 44100)
+        except Exception:  # noqa: BLE001
+            native_rate = 44100
+            device_id = None  # type: ignore[assignment]
+
+        frames = max(1, int(duration_sec * native_rate))
+        recorded: list[np.ndarray] = []
+        try:
+            with sd.InputStream(
+                device=device_id,
+                samplerate=native_rate,
                 channels=1,
                 dtype="float32",
-                blocking=True,
-            )
+                blocksize=1024,
+            ) as stream:
+                print(
+                    f"Mic: device={device_id!r} rate={native_rate} for {duration_sec:g}s",
+                    flush=True,
+                )
+                got = 0
+                while got < frames:
+                    block, overflowed = stream.read(min(1024, frames - got))
+                    if overflowed:
+                        print("Mic: overflow", flush=True)
+                    recorded.append(np.array(block, dtype=np.float32, copy=True))
+                    got += block.shape[0]
         except Exception as exc:  # noqa: BLE001
             raise DeviceError(
                 f"Microphone recording failed: {exc}. "
-                "Check permissions and that another app is not locking the device."
+                "Check System Settings → Privacy & Security → Microphone "
+                "(allow Terminal/Cursor), and ROBOT_MIC_DEVICE."
             ) from exc
 
-        samples = np.asarray(data, dtype=np.float32).reshape(-1)
+        samples = np.concatenate(recorded, axis=0).reshape(-1)
         if samples.size == 0:
             raise DeviceError("Microphone returned empty audio.")
 
-        # Treat near-silence as empty so the pipeline can prompt clearly.
         peak = float(np.max(np.abs(samples)))
+        print(f"Mic: peak={peak:.4f}", flush=True)
         if peak < 1e-4:
             return AudioChunk(samples=np.zeros(0, dtype=np.float32), sample_rate=sample_rate)
+
+        if native_rate != sample_rate:
+            duration = samples.size / float(native_rate)
+            new_n = max(1, int(round(duration * sample_rate)))
+            x_old = np.linspace(0.0, 1.0, num=samples.size, endpoint=False)
+            x_new = np.linspace(0.0, 1.0, num=new_n, endpoint=False)
+            samples = np.interp(x_new, x_old, samples).astype(np.float32)
 
         return AudioChunk(samples=samples, sample_rate=sample_rate)
 

@@ -11,10 +11,15 @@ from __future__ import annotations
 import os
 import platform
 import shutil
+import struct
 import subprocess
 import tempfile
+import wave
 from pathlib import Path
 
+import numpy as np
+
+from robot.device.base import AudioChunk
 from robot.tts.base import TextToSpeech, TtsError
 
 
@@ -57,12 +62,83 @@ class SystemTTS(TextToSpeech):
                 "`apt install espeak-ng`). Or set OPENAI_API_KEY for cloud TTS."
             )
 
+    def synthesize(self, text: str, sample_rate: int = 16_000) -> AudioChunk:
+        """Render speech to mono float32 PCM (for ESP32 / LaptopSpeaker.play)."""
+        cleaned = (text or "").strip()
+        if not cleaned:
+            raise TtsError("Nothing to speak (empty text).")
+
+        backend = self._backend
+        if backend == "say":
+            return self._say_to_pcm(cleaned, sample_rate)
+        if backend in {"espeak-ng", "espeak"}:
+            return self._espeak_to_pcm(cleaned, backend, sample_rate)
+        raise TtsError(
+            f"synthesize() is not supported for TTS backend '{backend}'. "
+            "Use macOS `say` or espeak-ng."
+        )
+
     def _say(self, text: str) -> None:
         cmd = ["say"]
         if self.voice:
             cmd.extend(["-v", self.voice])
         cmd.append(text)
         self._run(cmd, "macOS say")
+
+    def _say_to_pcm(self, text: str, sample_rate: int) -> AudioChunk:
+        """Native-rate AIFF → filtered 16 kHz WAV (cleaner than say@16k directly)."""
+        aiff = Path(tempfile.mktemp(suffix=".aiff"))
+        wav = Path(tempfile.mktemp(suffix=".wav"))
+        try:
+            cmd = ["say", "-o", str(aiff)]
+            if self.voice:
+                cmd.extend(["-v", self.voice])
+            cmd.append(text)
+            self._run(cmd, "macOS say (aiff)")
+            if shutil.which("afconvert"):
+                self._run(
+                    [
+                        "afconvert",
+                        "-f",
+                        "WAVE",
+                        "-d",
+                        f"LEI16@{sample_rate}",
+                        str(aiff),
+                        str(wav),
+                    ],
+                    "afconvert",
+                )
+            else:
+                # Fallback: say directly to WAVE @ target rate.
+                self._run(
+                    [
+                        "say",
+                        "-o",
+                        str(wav),
+                        "--file-format=WAVE",
+                        f"--data-format=LEI16@{sample_rate}",
+                        *([] if not self.voice else ["-v", self.voice]),
+                        text,
+                    ],
+                    "macOS say (wav)",
+                )
+            return _wav_path_to_chunk(wav, sample_rate)
+        finally:
+            aiff.unlink(missing_ok=True)
+            wav.unlink(missing_ok=True)
+
+    def _espeak_to_pcm(self, text: str, binary: str, sample_rate: int) -> AudioChunk:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            path = Path(tmp.name)
+        try:
+            cmd = [binary, "-w", str(path), "-s", "160"]
+            if self.voice:
+                cmd.extend(["-v", self.voice])
+            cmd.append(text)
+            self._run(cmd, binary)
+            return _wav_path_to_chunk(path, sample_rate)
+        finally:
+            path.unlink(missing_ok=True)
 
     def _espeak(self, text: str, binary: str) -> None:
         cmd = [binary]
@@ -134,3 +210,33 @@ class SystemTTS(TextToSpeech):
         if completed.returncode != 0:
             err = (completed.stderr or completed.stdout or "").strip()
             raise TtsError(f"{label} failed (exit {completed.returncode}): {err}")
+
+
+def _wav_path_to_chunk(path: Path, target_rate: int) -> AudioChunk:
+    try:
+        with wave.open(str(path), "rb") as wf:
+            channels = wf.getnchannels()
+            width = wf.getsampwidth()
+            rate = wf.getframerate()
+            frames = wf.readframes(wf.getnframes())
+    except wave.Error as exc:
+        raise TtsError(f"Could not read TTS WAV: {exc}") from exc
+
+    if width != 2:
+        raise TtsError(f"Expected 16-bit TTS WAV, got sample width {width}")
+
+    count = len(frames) // 2
+    samples_i16 = struct.unpack("<" + "h" * count, frames)
+    arr = np.asarray(samples_i16, dtype=np.float32).reshape(-1, channels).mean(axis=1)
+    arr /= 32768.0
+
+    if rate != target_rate and len(arr) > 1:
+        # Linear resample — fine for short robot replies.
+        duration = len(arr) / float(rate)
+        new_n = max(1, int(round(duration * target_rate)))
+        x_old = np.linspace(0.0, 1.0, num=len(arr), endpoint=False)
+        x_new = np.linspace(0.0, 1.0, num=new_n, endpoint=False)
+        arr = np.interp(x_new, x_old, arr).astype(np.float32)
+        rate = target_rate
+
+    return AudioChunk(samples=arr, sample_rate=rate)

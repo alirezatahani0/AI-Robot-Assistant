@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 from robot.device.base import AudioChunk
+
+# Whisper often hallucinates lone "!" / "." on silence — treat as empty.
+_NON_SPEECH = re.compile(r"^[\W_0-9]+$", re.UNICODE)
 
 
 @dataclass(frozen=True)
@@ -15,7 +19,8 @@ class Transcript:
 
     @property
     def is_empty(self) -> bool:
-        return not self.text.strip()
+        t = self.text.strip()
+        return not t or bool(_NON_SPEECH.match(t))
 
 
 class SpeechToText(ABC):

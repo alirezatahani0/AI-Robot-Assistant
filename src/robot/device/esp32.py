@@ -1,17 +1,18 @@
-"""ESP32 device adapters — placeholders until firmware lands.
+"""ESP32 device adapters.
 
-Future directions (not implemented in phase 1):
-- MicroPython or Arduino/C++ firmware on ESP32 capturing I2S mic frames
-- Push PCM (or Opus) over USB serial / BLE / Wi‑Fi to this host, *or*
-  run a tiny on-device STT later and only send text upstream
-- Speaker: I2S DAC / amplifier driven from TTS audio streamed from the host
-  (or on-device TTS if memory allows)
-- Display: Adafruit ST7789 or TFT_eSPI on the pins in `robot.device.pins`
-
-Keep the same Microphone / Speaker / Display contracts so the pipeline does not change.
+Microphone / display remain stubs until firmware catches up.
+Speaker streams 16 kHz mono int16 PCM to the bringup TCP `/play` port.
 """
 
 from __future__ import annotations
+
+import os
+import socket
+import struct
+import time
+import urllib.error
+import urllib.request
+from urllib.parse import urlparse
 
 import numpy as np
 
@@ -23,6 +24,9 @@ from robot.device.pins import (
     St7789Esp32Pins,
 )
 
+DEFAULT_ESP_HOST = os.environ.get("ROBOT_ESP_HOST", "192.168.0.102")
+DEFAULT_PLAY_PORT = int(os.environ.get("ROBOT_ESP_PLAY_PORT", "8080"))
+
 
 class Esp32Microphone(Microphone):
     def list_devices(self) -> list[str]:
@@ -31,28 +35,144 @@ class Esp32Microphone(Microphone):
     def record(self, duration_sec: float, sample_rate: int = 16_000) -> AudioChunk:
         raise DeviceError(
             "Esp32Microphone is not implemented yet. Use LaptopMicrophone "
-            "for the MacBook stand-in, then plug in ESP32 I2S capture here."
+            "for the MacBook stand-in (ESP mic being replaced)."
         )
 
 
 class Esp32Speaker(Speaker):
+    """Push PCM to bringup firmware over TCP (port 8080 by default).
+
+    Wire format: magic ``PLAY`` + uint32 LE byte length + raw int16 LE mono @ 16 kHz.
+    New firmware replies ``RECV\\n`` before the body; older builds stay silent.
+    """
+
+    def __init__(
+        self,
+        host: str | None = None,
+        port: int | None = None,
+        timeout_sec: float = 30.0,
+    ) -> None:
+        self.host = (host or DEFAULT_ESP_HOST).strip()
+        self.port = int(port if port is not None else DEFAULT_PLAY_PORT)
+        self.timeout_sec = timeout_sec
+
+    @classmethod
+    def from_url(cls, url: str) -> Esp32Speaker:
+        """Accept ``http://192.168.0.102`` or ``192.168.0.102:8080``."""
+        raw = (url or "").strip()
+        if not raw:
+            return cls()
+        if "://" not in raw:
+            raw = "tcp://" + raw
+        parsed = urlparse(raw)
+        host = parsed.hostname or DEFAULT_ESP_HOST
+        port = parsed.port or DEFAULT_PLAY_PORT
+        return cls(host=host, port=port)
+
     def list_devices(self) -> list[str]:
-        return []
+        return [f"esp32-tcp://{self.host}:{self.port}"]
 
     def play(self, chunk: AudioChunk) -> None:
+        if chunk.is_empty:
+            raise DeviceError("Nothing to play (empty audio).")
+
+        samples = np.asarray(chunk.samples, dtype=np.float32)
+        rate = chunk.sample_rate
+        if rate != 16_000 and len(samples) > 1:
+            duration = len(samples) / float(rate)
+            new_n = max(1, int(round(duration * 16_000)))
+            x_old = np.linspace(0.0, 1.0, num=len(samples), endpoint=False)
+            x_new = np.linspace(0.0, 1.0, num=new_n, endpoint=False)
+            samples = np.interp(x_new, x_old, samples).astype(np.float32)
+
+        gain = float(os.environ.get("ROBOT_ESP_GAIN", "0.30"))
+        x = np.asarray(samples, dtype=np.float32) * gain
+        fade = min(256, max(1, len(x) // 20))
+        if len(x) > fade * 2:
+            ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
+            x[:fade] *= ramp
+            x[-fade:] *= ramp[::-1]
+        clipped = np.clip(x, -1.0, 1.0)
+        pcm = np.round(clipped * 32767.0).astype("<i2").tobytes()
+        max_bytes = 16_000 * 2 * 3
+        if len(pcm) > max_bytes:
+            pcm = pcm[: max_bytes - (max_bytes % 2)]
+        header = b"PLAY" + struct.pack("<I", len(pcm))
+
+        last_exc: OSError | None = None
+        for attempt in range(3):
+            try:
+                self._push_pcm(header, pcm)
+                return
+            except OSError as exc:
+                last_exc = exc
+                if attempt < 2:
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+        assert last_exc is not None
         raise DeviceError(
-            "Esp32Speaker is not implemented yet. Use LaptopSpeaker for now, "
-            "then stream PCM to the ESP32 DAC/amp adapter."
-        )
+            f"ESP32 speaker push to {self.host}:{self.port} failed: {last_exc}. "
+            "Check Wi-Fi, OTA bringup firmware with play server, and ROBOT_ESP_HOST."
+        ) from last_exc
+
+    def _push_pcm(self, header: bytes, pcm: bytes) -> None:
+        with socket.create_connection((self.host, self.port), timeout=5.0) as sock:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.settimeout(self.timeout_sec)
+            sock.sendall(header)
+
+            # Firmware always replies RECV before accepting the body. Waiting
+            # only 0.5s caused us to blast PCM early → desync → host timeout.
+            ack = _recv_line(sock, 10.0)
+            if ack.upper() in {"ERR", "MEM"}:
+                raise OSError(f"ESP rejected play header: {ack}")
+            if ack.lower() != "recv":
+                raise OSError(f"ESP play handshake got {ack!r}, expected 'recv'")
+
+            view = memoryview(pcm)
+            for off in range(0, len(view), 2048):
+                sock.sendall(view[off : off + 2048])
+
+            done = _recv_line(sock, 15.0)
+            if done != "OK":
+                raise OSError(f"ESP play finished with {done!r}, expected 'OK'")
+
+    def speak_hint(self) -> str | None:
+        return f"esp32:{self.host}:{self.port}"
+
+    def wait_push_to_talk(self, poll_sec: float = 0.2) -> None:
+        """Block until ESP BOOT is pressed (GET /ptt returns 1)."""
+        url = f"http://{self.host}/ptt"
+        while True:
+            try:
+                with urllib.request.urlopen(url, timeout=2.0) as resp:
+                    body = resp.read().decode("ascii", errors="replace").strip()
+                if body == "1":
+                    return
+            except (urllib.error.URLError, TimeoutError, OSError):
+                pass
+            time.sleep(poll_sec)
+
+
+def _recv_line(sock: socket.socket, timeout_sec: float) -> str:
+    """Read a single LF-terminated line (strip CR)."""
+    sock.settimeout(timeout_sec)
+    buf = bytearray()
+    while True:
+        ch = sock.recv(1)
+        if not ch:
+            break
+        if ch == b"\n":
+            break
+        if ch != b"\r":
+            buf.extend(ch)
+        if len(buf) > 64:
+            break
+    return buf.decode("ascii", errors="replace").strip()
 
 
 class Esp32Display(Display):
-    """Stub for the physical ST7789. Documents the default SPI pin map.
-
-    Firmware (Adafruit_ST7789 / TFT_eSPI) will own the real SPI transfers.
-    This Python adapter exists so host code can target `Display` without
-    branching, and so `robot status` / docs can print the wiring table.
-    """
+    """Stub for the physical ST7789. Documents the default SPI pin map."""
 
     def __init__(
         self,
@@ -118,6 +238,5 @@ class Esp32Display(Display):
         self._nyi("blit_rgb565")
 
     def set_backlight(self, on: bool) -> None:
-        # Document-only until firmware; remember intent for callers.
         self._backlight = bool(on)
         self._nyi("set_backlight")

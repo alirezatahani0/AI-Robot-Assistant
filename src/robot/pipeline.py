@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from robot.agent.base import Agent
+from robot.agent.base import Agent, AgentReply
 from robot.device.base import AudioChunk, DeviceError, Microphone, Speaker
 from robot.stt.base import SpeechToText, SttError
 from robot.tts.base import TextToSpeech, TtsError
@@ -62,19 +62,33 @@ class VoicePipeline:
 
     def run_text_turn(self, user_text: str) -> TurnResult:
         reply = self.agent.reply(user_text)
+        spoken = (reply.text or "").strip()
+        if not spoken or spoken in {"!", "?", ".", "…"}:
+            spoken = "I did not catch that. Please try again."
+            reply = AgentReply(text=spoken)
         try:
-            self.tts.speak(reply.text)
-        except TtsError as exc:
+            # Prefer PCM → Speaker so ESP32 / laptop routing stays swappable.
+            try:
+                chunk = self.tts.synthesize(spoken, sample_rate=16_000)
+            except TtsError:
+                self.tts.speak(spoken)
+            else:
+                self.speaker.play(chunk)
+        except (TtsError, DeviceError) as exc:
             return TurnResult(
                 user_text=user_text,
-                reply_text=reply.text,
+                reply_text=spoken,
                 skipped=True,
-                reason=f"TTS failed: {exc}",
+                reason=f"TTS/speaker failed: {exc}",
             )
-        return TurnResult(user_text=user_text, reply_text=reply.text)
+        return TurnResult(user_text=user_text, reply_text=spoken)
 
     def speak(self, text: str) -> None:
-        self.tts.speak(text)
+        try:
+            chunk = self.tts.synthesize(text, sample_rate=16_000)
+            self.speaker.play(chunk)
+        except TtsError:
+            self.tts.speak(text)
 
 
 def save_wav_mono(chunk: AudioChunk, path: str) -> None:
