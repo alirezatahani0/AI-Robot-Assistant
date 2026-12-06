@@ -18,6 +18,7 @@
 #include <Fonts/FreeSansBold24pt7b.h>
 #include "secrets.h"
 #include "wifi_connected_pcm.h"
+#include "blink_eye_blit.h"  // pre-rendered full-eye blink atlas (setAddrWindow + writePixels)
 
 // Restored mic path from e4fc674 (level meter tracked speech), plus echo + WAV download.
 
@@ -426,50 +427,39 @@ static float ease_smoothstep(float t) {
   return t * t * (3.0f - 2.0f * t);
 }
 
-static void draw_one_eye(int cx, int cy, float blink01) {
-  const int eye_r = FACE_EYE_R;
+// Pupil overlay after atlas blit (look offset). Cheap vs rebuilding the whole eye.
+static void draw_pupil_at(int cx, int cy) {
   const int pupil_r = FACE_PUPIL_R;
-  const int pad = 3;
-  const int box_x = cx - eye_r - pad;
-  const int box_y = cy - eye_r - pad;
-  const int box_w = 2 * eye_r + 2 * pad;
-  const int box_h = 2 * eye_r + 2 * pad;
-
-  // Clear only this eye's dirty rect onto the screen bg (no head box).
-  tft.fillRect(box_x, box_y, box_w, box_h, COL_BG);
-
-  // White sclera + soft cyan rim.
-  tft.fillCircle(cx, cy, eye_r + 2, COL_FACE);
-  tft.fillCircle(cx, cy, eye_r, 0xFFFF);
-
-  const float b = ease_smoothstep(blink01);
-
-  // Googley pupil with subtle look offset — hide under a mostly closed lid.
-  if (b < 0.72f) {
-    const int px = cx + (int)lroundf(g_look_x);
-    const int py = cy + 2 + (int)lroundf(g_look_y);
-    tft.fillCircle(px, py, pupil_r, 0x10A2);
-    tft.fillCircle(px - pupil_r / 3, py - pupil_r / 3, max(2, pupil_r / 4), 0xFFFF);
-  }
-
-  // Eyelid: bg wipe from the top + thin lash.
-  const int cover = (int)(b * (float)box_h);
-  if (cover > 0) {
-    tft.fillRect(box_x, box_y, box_w, cover, COL_BG);
-  }
-  if (b > 0.12f) {
-    const int lid_y = box_y + cover - 1;
-    tft.drawFastHLine(cx - eye_r + 4, lid_y, 2 * eye_r - 8, COL_FACE);
-    if (b > 0.85f) {
-      tft.drawFastHLine(cx - eye_r / 2, lid_y + 1, eye_r, COL_FACE);
-    }
-  }
+  const int px = cx + (int)lroundf(g_look_x);
+  const int py = cy + 2 + (int)lroundf(g_look_y);
+  tft.fillCircle(px, py, pupil_r, 0x10A2);
+  tft.fillCircle(px - pupil_r / 3, py - pupil_r / 3, max(2, pupil_r / 4), 0xFFFF);
 }
 
-// Blink / look frames: dirty-rect eyes only. Never nest startWrite().
+// Idle blink/look: blit pre-rendered eyelid frames, then composite pupils.
 static void draw_eyes(float blink01) {
-  draw_one_eye(FACE_EYE_LX, FACE_EYE_Y, blink01);
-  draw_one_eye(FACE_EYE_RX, FACE_EYE_Y, blink01);
+  // blink01 is already eased in face_tick — map straight to atlas frame.
+  const int fi = blink_eye_frame_index(blink01);
+  const int pad = BLINK_EYE_PAD;
+  const int box_y = FACE_EYE_Y - FACE_EYE_R - pad;
+  const int box_lx = FACE_EYE_LX - FACE_EYE_R - pad;
+  const int box_rx = FACE_EYE_RX - FACE_EYE_R - pad;
+
+  blink_eye_blit_frame(tft, box_lx, box_y, fi);
+  blink_eye_blit_frame(tft, box_rx, box_y, fi);
+
+  // Pupil only while lid is still above mid-eye (avoids punching through closed lid).
+  if (blink01 < 0.50f) {
+    draw_pupil_at(FACE_EYE_LX, FACE_EYE_Y);
+    draw_pupil_at(FACE_EYE_RX, FACE_EYE_Y);
+  }
+
+  static bool s_logged_blit = false;
+  if (!s_logged_blit) {
+    s_logged_blit = true;
+    Serial.printf("FACE: blit blink ACTIVE frames=%d size=%dx%d\n",
+                  BLINK_EYE_FRAMES, BLINK_EYE_W, BLINK_EYE_H);
+  }
   g_look_drawn_x = g_look_x;
   g_look_drawn_y = g_look_y;
   g_face_last_draw_ms = millis();
@@ -491,7 +481,8 @@ static void draw_face(float blink01) {
 
   g_face_active = true;
   g_face_last_draw_ms = millis();
-  Serial.printf("FACE: idle face up SPI=%uHz\n", (unsigned)TFT_SPI_HZ);
+  Serial.printf("FACE: idle face up SPI=%uHz (blit atlas)\n",
+                (unsigned)TFT_SPI_HZ);
 }
 
 static void face_reset_blink() {
@@ -534,7 +525,8 @@ static void face_tick() {
       if (elapsed >= g_blink_phase_dur_ms) {
         g_blink_phase = BLINK_CLOSE;
         g_blink_phase_start_ms = now;
-        g_blink_phase_dur_ms = 160 + (uint32_t)(esp_random() % 71);
+        // Slightly longer so 8 atlas frames get ~30ms each on the blit path.
+        g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
       }
       break;
     case BLINK_CLOSE: {
@@ -554,7 +546,7 @@ static void face_tick() {
       if (elapsed >= g_blink_phase_dur_ms) {
         g_blink_phase = BLINK_OPEN;
         g_blink_phase_start_ms = now;
-        g_blink_phase_dur_ms = 160 + (uint32_t)(esp_random() % 71);
+        g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
       }
       break;
     case BLINK_OPEN: {
@@ -856,6 +848,7 @@ void setup() {
     face_reset_blink();
     draw_face(0.0f);
   }
+
   (void)g_mic_ok;
 }
 
