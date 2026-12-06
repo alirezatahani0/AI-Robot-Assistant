@@ -94,28 +94,40 @@ class Esp32Speaker(Speaker):
             x[-fade:] *= ramp[::-1]
         clipped = np.clip(x, -1.0, 1.0)
         pcm = np.round(clipped * 32767.0).astype("<i2").tobytes()
-        # Firmware streams to the amp; keep a safety cap so a runaway TTS
-        # cannot pin the TCP session forever (must stay ≤ PLAY_MAX_BYTES).
-        max_bytes = 16_000 * 2 * 30
-        if len(pcm) > max_bytes:
-            pcm = pcm[: max_bytes - (max_bytes % 2)]
-        header = b"PLAY" + struct.pack("<I", len(pcm))
+        # Some bringup builds still cap a single PLAY at ~3s. Chunk longer
+        # Jamie/web-search replies so the ESP never rejects with ERR.
+        chunk_bytes = 16_000 * 2 * 2  # 2.0s per TCP play (even byte count)
+        hard_cap = 16_000 * 2 * 30
+        if len(pcm) > hard_cap:
+            pcm = pcm[: hard_cap - (hard_cap % 2)]
 
         last_exc: OSError | None = None
-        for attempt in range(3):
-            try:
-                self._push_pcm(header, pcm)
-                return
-            except OSError as exc:
-                last_exc = exc
-                if attempt < 2:
-                    time.sleep(0.5 * (attempt + 1))
-                    continue
-        assert last_exc is not None
-        raise DeviceError(
-            f"ESP32 speaker push to {self.host}:{self.port} failed: {last_exc}. "
-            "Check Wi-Fi, OTA bringup firmware with play server, and ROBOT_ESP_HOST."
-        ) from last_exc
+        offset = 0
+        while offset < len(pcm):
+            piece = pcm[offset : offset + chunk_bytes]
+            if len(piece) & 1:
+                piece = piece[:-1]
+            if not piece:
+                break
+            header = b"PLAY" + struct.pack("<I", len(piece))
+            pushed = False
+            for attempt in range(3):
+                try:
+                    self._push_pcm(header, piece)
+                    pushed = True
+                    break
+                except OSError as exc:
+                    last_exc = exc
+                    if attempt < 2:
+                        time.sleep(0.5 * (attempt + 1))
+                        continue
+            if not pushed:
+                assert last_exc is not None
+                raise DeviceError(
+                    f"ESP32 speaker push to {self.host}:{self.port} failed: {last_exc}. "
+                    "Check Wi-Fi, OTA bringup firmware with play server, and ROBOT_ESP_HOST."
+                ) from last_exc
+            offset += len(piece)
 
     def _push_pcm(self, header: bytes, pcm: bytes) -> None:
         with socket.create_connection((self.host, self.port), timeout=5.0) as sock:
@@ -139,7 +151,6 @@ class Esp32Speaker(Speaker):
             done = _recv_line(sock, max(self.timeout_sec, 45.0))
             if done != "OK":
                 raise OSError(f"ESP play finished with {done!r}, expected 'OK'")
-
     def speak_hint(self) -> str | None:
         return f"esp32:{self.host}:{self.port}"
 
