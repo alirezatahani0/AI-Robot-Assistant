@@ -17,7 +17,6 @@
 #include <Fonts/FreeSansBold18pt7b.h>
 #include <Fonts/FreeSansBold24pt7b.h>
 #include "secrets.h"
-#include "faces_bitmaps.h"
 #include "wifi_connected_pcm.h"
 
 // Restored mic path from e4fc674 (level meter tracked speech), plus echo + WAV download.
@@ -52,6 +51,19 @@ static constexpr uint16_t COL_PRICE_BG = 0x0861;   // deep teal
 static constexpr uint16_t COL_PRICE_MUTED = 0x7BEF; // soft gray
 static constexpr uint16_t COL_PRICE_VALUE = 0x07EF; // bright green
 
+// Face geometry — shared by full draw + dirty-rect blink frames.
+static constexpr int FACE_EYE_R = 40;
+static constexpr int FACE_PUPIL_R = 15;
+static constexpr int FACE_EYE_Y = 100;
+static constexpr int FACE_EYE_LX = 92;
+static constexpr int FACE_EYE_RX = 188;
+// Classic ESP32 SPI max is 80 MHz; ST7789 commonly runs there.
+static constexpr uint32_t TFT_SPI_HZ = 80000000;
+// No artificial frame cap — redraw as fast as SPI allows while animating.
+static constexpr uint32_t FACE_FRAME_MS = 0;
+static constexpr float FACE_LOOK_MAX_X = 6.0f;  // subtle pupil wander
+static constexpr float FACE_LOOK_MAX_Y = 4.0f;
+
 Adafruit_ST7789 tft = Adafruit_ST7789(&SPI, PIN_CS, PIN_DC, PIN_RST);
 static WebServer g_http(80);
 static WiFiServer g_play_server(8080);  // host TTS push: PLAY + len + int16 PCM
@@ -68,17 +80,39 @@ static int16_t g_play_chunk[PLAY_CHUNK_SAMPLES];
 // Host polls GET /ptt — BOOT press arms one laptop-mic listen turn.
 static volatile bool g_ptt_pending = false;
 static uint32_t g_speak_until_ms = 0;
-// Host GET /price?t=Bitcoin&v=$42922 — keep on LCD after TTS.
+// Host GET /price?t=Bitcoin&v=$42922 — keep on LCD ~10s, then idle face.
 static char g_price_title[28];
 static char g_price_value[28];
 static bool g_price_showing = false;
 static uint32_t g_price_until_ms = 0;
+
+// Idle googley-eyed face + smooth blink.
+enum BlinkPhase : uint8_t { BLINK_WAIT, BLINK_CLOSE, BLINK_HOLD, BLINK_OPEN };
+static BlinkPhase g_blink_phase = BLINK_WAIT;
+static uint32_t g_blink_phase_start_ms = 0;
+static uint32_t g_blink_phase_dur_ms = 4000;
+static float g_blink_amount = 0.0f;  // 0 = open, 1 = closed
+static bool g_face_active = false;
+static uint32_t g_face_last_draw_ms = 0;
+// Subtle gaze — pupils drift toward random nearby targets.
+static float g_look_x = 0.0f;
+static float g_look_y = 0.0f;
+static float g_look_tx = 0.0f;
+static float g_look_ty = 0.0f;
+static uint32_t g_look_retarget_ms = 0;
+static float g_look_drawn_x = 999.0f;
+static float g_look_drawn_y = 999.0f;
 
 static void speaker_write_mono(const int16_t* pcm, int n);
 static void draw_status(const char* msg);
 static void draw_status2(const char* a, const char* b);
 static void draw_price(const char* title, const char* value);
 static void draw_idle_or_price();
+static void draw_face(float blink01);
+static void draw_eyes(float blink01);
+static void face_reset_blink();
+static void face_update_look(uint32_t now);
+static void face_tick();
 static bool alloc_pcm_buffer();
 static void center_gfx(const char* msg, const GFXfont* font, int baseline_y, uint16_t fg);
 
@@ -350,6 +384,7 @@ static const GFXfont* pick_fitting_font(const char* msg, const GFXfont* fonts[],
 }
 
 static void draw_status(const char* msg) {
+  g_face_active = false;
   tft.fillScreen(COL_BG);
   tft.setFont(&FreeSansBold18pt7b);
   center_gfx(msg, &FreeSansBold18pt7b, H / 2 + 6, COL_FACE);
@@ -357,6 +392,7 @@ static void draw_status(const char* msg) {
 }
 
 static void draw_status2(const char* a, const char* b) {
+  g_face_active = false;
   tft.fillScreen(COL_BG);
   center_gfx(a, &FreeSansBold18pt7b, H / 2 - 6, COL_FACE);
   center_gfx(b, &FreeSans9pt7b, H / 2 + 28, COL_FACE);
@@ -367,6 +403,7 @@ static void draw_price(const char* title, const char* value) {
   const char* t = (title && title[0]) ? title : "PRICE";
   const char* v = (value && value[0]) ? value : "--";
 
+  g_face_active = false;
   tft.fillScreen(COL_PRICE_BG);
   tft.fillRect(0, 0, W, 6, COL_FACE);
   tft.fillRect(40, 100, W - 80, 2, COL_FACE);
@@ -383,6 +420,175 @@ static void draw_price(const char* title, const char* value) {
   tft.setFont(nullptr);
 }
 
+static float ease_smoothstep(float t) {
+  if (t <= 0.0f) return 0.0f;
+  if (t >= 1.0f) return 1.0f;
+  return t * t * (3.0f - 2.0f * t);
+}
+
+static void draw_one_eye(int cx, int cy, float blink01) {
+  const int eye_r = FACE_EYE_R;
+  const int pupil_r = FACE_PUPIL_R;
+  const int pad = 3;
+  const int box_x = cx - eye_r - pad;
+  const int box_y = cy - eye_r - pad;
+  const int box_w = 2 * eye_r + 2 * pad;
+  const int box_h = 2 * eye_r + 2 * pad;
+
+  // Clear only this eye's dirty rect onto the screen bg (no head box).
+  tft.fillRect(box_x, box_y, box_w, box_h, COL_BG);
+
+  // White sclera + soft cyan rim.
+  tft.fillCircle(cx, cy, eye_r + 2, COL_FACE);
+  tft.fillCircle(cx, cy, eye_r, 0xFFFF);
+
+  const float b = ease_smoothstep(blink01);
+
+  // Googley pupil with subtle look offset — hide under a mostly closed lid.
+  if (b < 0.72f) {
+    const int px = cx + (int)lroundf(g_look_x);
+    const int py = cy + 2 + (int)lroundf(g_look_y);
+    tft.fillCircle(px, py, pupil_r, 0x10A2);
+    tft.fillCircle(px - pupil_r / 3, py - pupil_r / 3, max(2, pupil_r / 4), 0xFFFF);
+  }
+
+  // Eyelid: bg wipe from the top + thin lash.
+  const int cover = (int)(b * (float)box_h);
+  if (cover > 0) {
+    tft.fillRect(box_x, box_y, box_w, cover, COL_BG);
+  }
+  if (b > 0.12f) {
+    const int lid_y = box_y + cover - 1;
+    tft.drawFastHLine(cx - eye_r + 4, lid_y, 2 * eye_r - 8, COL_FACE);
+    if (b > 0.85f) {
+      tft.drawFastHLine(cx - eye_r / 2, lid_y + 1, eye_r, COL_FACE);
+    }
+  }
+}
+
+// Blink / look frames: dirty-rect eyes only. Never nest startWrite().
+static void draw_eyes(float blink01) {
+  draw_one_eye(FACE_EYE_LX, FACE_EYE_Y, blink01);
+  draw_one_eye(FACE_EYE_RX, FACE_EYE_Y, blink01);
+  g_look_drawn_x = g_look_x;
+  g_look_drawn_y = g_look_y;
+  g_face_last_draw_ms = millis();
+}
+
+static void draw_face(float blink01) {
+  tft.fillScreen(COL_BG);
+
+  // Eyes + smile + blush only — no head plate / box.
+  const int mx = W / 2;
+  const int my = 168;
+  tft.fillRoundRect(mx - 36, my, 72, 22, 11, COL_FACE);
+  tft.fillRoundRect(mx - 36, my - 10, 72, 20, 11, COL_BG);
+
+  tft.fillCircle(58, 140, 6, 0xE1F0);
+  tft.fillCircle(W - 58, 140, 6, 0xE1F0);
+
+  draw_eyes(blink01);
+
+  g_face_active = true;
+  g_face_last_draw_ms = millis();
+  Serial.printf("FACE: idle face up SPI=%uHz\n", (unsigned)TFT_SPI_HZ);
+}
+
+static void face_reset_blink() {
+  g_blink_phase = BLINK_WAIT;
+  g_blink_amount = 0.0f;
+  g_blink_phase_start_ms = millis();
+  g_blink_phase_dur_ms = 2500 + (uint32_t)(esp_random() % 2000);
+  g_look_x = g_look_y = 0.0f;
+  g_look_tx = g_look_ty = 0.0f;
+  g_look_drawn_x = g_look_drawn_y = 999.0f;
+  g_look_retarget_ms = millis() + 800 + (uint32_t)(esp_random() % 1200);
+}
+
+static void face_update_look(uint32_t now) {
+  if ((int32_t)(now - g_look_retarget_ms) >= 0) {
+    // Small random gaze targets (not much travel).
+    const float rx = ((int)(esp_random() % 2001) - 1000) / 1000.0f;  // -1..1
+    const float ry = ((int)(esp_random() % 2001) - 1000) / 1000.0f;
+    g_look_tx = rx * FACE_LOOK_MAX_X;
+    g_look_ty = ry * FACE_LOOK_MAX_Y;
+    g_look_retarget_ms = now + 1400 + (uint32_t)(esp_random() % 2600);
+  }
+  // Ease toward target — slow enough to feel natural.
+  g_look_x += (g_look_tx - g_look_x) * 0.06f;
+  g_look_y += (g_look_ty - g_look_y) * 0.06f;
+}
+
+static void face_tick() {
+  if (g_price_showing) return;
+  if (g_speak_until_ms != 0) return;
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  const uint32_t now = millis();
+  const uint32_t elapsed = now - g_blink_phase_start_ms;
+
+  face_update_look(now);
+
+  switch (g_blink_phase) {
+    case BLINK_WAIT:
+      if (elapsed >= g_blink_phase_dur_ms) {
+        g_blink_phase = BLINK_CLOSE;
+        g_blink_phase_start_ms = now;
+        g_blink_phase_dur_ms = 160 + (uint32_t)(esp_random() % 71);
+      }
+      break;
+    case BLINK_CLOSE: {
+      const uint32_t dur = g_blink_phase_dur_ms ? g_blink_phase_dur_ms : 1;
+      const float t = (float)elapsed / (float)dur;
+      g_blink_amount = ease_smoothstep(t);
+      if (elapsed >= g_blink_phase_dur_ms) {
+        g_blink_amount = 1.0f;
+        g_blink_phase = BLINK_HOLD;
+        g_blink_phase_start_ms = now;
+        g_blink_phase_dur_ms = 40 + (uint32_t)(esp_random() % 41);
+      }
+      break;
+    }
+    case BLINK_HOLD:
+      g_blink_amount = 1.0f;
+      if (elapsed >= g_blink_phase_dur_ms) {
+        g_blink_phase = BLINK_OPEN;
+        g_blink_phase_start_ms = now;
+        g_blink_phase_dur_ms = 160 + (uint32_t)(esp_random() % 71);
+      }
+      break;
+    case BLINK_OPEN: {
+      const uint32_t dur = g_blink_phase_dur_ms ? g_blink_phase_dur_ms : 1;
+      const float t = (float)elapsed / (float)dur;
+      g_blink_amount = 1.0f - ease_smoothstep(t);
+      if (elapsed >= g_blink_phase_dur_ms) {
+        g_blink_amount = 0.0f;
+        g_blink_phase = BLINK_WAIT;
+        g_blink_phase_start_ms = now;
+        g_blink_phase_dur_ms = 3000 + (uint32_t)(esp_random() % 4001);
+      }
+      break;
+    }
+  }
+
+  if (!g_face_active) {
+    face_reset_blink();
+    draw_face(0.0f);
+    return;
+  }
+
+  const bool blinking = (g_blink_phase != BLINK_WAIT);
+  const float look_dx = g_look_x - g_look_drawn_x;
+  const float look_dy = g_look_y - g_look_drawn_y;
+  const bool look_moved = (look_dx * look_dx + look_dy * look_dy) > 0.15f;
+  const bool due = (now - g_face_last_draw_ms) >= FACE_FRAME_MS;
+
+  // Dirty-rect eye redraw as fast as SPI allows while blinking or looking.
+  if (due && (blinking || look_moved)) {
+    draw_eyes(g_blink_amount);
+  }
+}
+
 static void draw_idle_or_price() {
   if (g_price_showing) {
     if (g_price_until_ms != 0 && (int32_t)(millis() - g_price_until_ms) >= 0) {
@@ -393,7 +599,8 @@ static void draw_idle_or_price() {
     }
   }
   if (WiFi.status() == WL_CONNECTED) {
-    draw_status2("READY", "BOOT=talk");
+    face_reset_blink();
+    draw_face(0.0f);
   }
 }
 
@@ -529,7 +736,7 @@ static void http_begin() {
     title.toCharArray(g_price_title, sizeof(g_price_title));
     value.toCharArray(g_price_value, sizeof(g_price_value));
     g_price_showing = true;
-    g_price_until_ms = millis() + 45000;
+    g_price_until_ms = millis() + 10000;  // then back to blinking face
     draw_price(g_price_title, g_price_value);
     g_http.send(200, "text/plain", "OK");
   });
@@ -613,7 +820,7 @@ void setup() {
   SPI.begin(PIN_SCK, -1, PIN_MOSI, PIN_CS);
   hw_reset();
   tft.init(240, 280, SPI_MODE3);
-  tft.setSPISpeed(27000000);
+  tft.setSPISpeed(TFT_SPI_HZ);
   tft.setRotation(1);
   draw_status("WIFI…");
 
@@ -622,7 +829,6 @@ void setup() {
     http_begin();
     g_play_server.begin();
     Serial.printf("PLAY: tcp://%s:8080\n", WiFi.localIP().toString().c_str());
-    draw_status2("WIFI connected", WiFi.localIP().toString().c_str());
   } else {
     draw_status("WIFI?");
   }
@@ -643,10 +849,12 @@ void setup() {
     speaker_beep(440.0f, 120);
   }
 
+  // Idle UI is the blinking face — never leave a sticky "WIFI connected" screen.
   if (WiFi.status() != WL_CONNECTED) {
     draw_status2("READY", "no wifi");
   } else {
-    draw_status2("READY", "BOOT=talk");
+    face_reset_blink();
+    draw_face(0.0f);
   }
   (void)g_mic_ok;
 }
@@ -655,6 +863,7 @@ void loop() {
   ArduinoOTA.handle();
   g_http.handleClient();
   play_server_poll();
+  face_tick();
 
   static uint32_t last_btn = 0;
   static uint32_t down_at = 0;
@@ -684,8 +893,7 @@ void loop() {
   if (g_price_showing && g_price_until_ms != 0 &&
       (int32_t)(millis() - g_price_until_ms) >= 0) {
     g_price_showing = false;
-    if (WiFi.status() == WL_CONNECTED) {
-      draw_status2("READY", "BOOT=talk");
-    }
+    face_reset_blink();
+    draw_face(0.0f);
   }
 }

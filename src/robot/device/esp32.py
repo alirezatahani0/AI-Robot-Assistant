@@ -155,7 +155,7 @@ class Esp32Speaker(Speaker):
         return f"esp32:{self.host}:{self.port}"
 
     def show_price(self, title: str, value: str) -> None:
-        """Push a price card to the bringup LCD via GET /price."""
+        """Push a price card to the bringup LCD via GET /price (shows ~10s)."""
         from urllib.parse import quote
 
         t = (title or "PRICE").strip()[:24]
