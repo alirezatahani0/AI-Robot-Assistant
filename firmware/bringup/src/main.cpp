@@ -87,14 +87,26 @@ static char g_price_value[28];
 static bool g_price_showing = false;
 static uint32_t g_price_until_ms = 0;
 
-// Idle googley-eyed face + smooth blink.
+// Idle googley-eyed face + smooth blink + emotion cycle.
 enum BlinkPhase : uint8_t { BLINK_WAIT, BLINK_CLOSE, BLINK_HOLD, BLINK_OPEN };
+enum FaceEmotion : uint8_t {
+  EMO_HAPPY = 0,
+  EMO_BORED,
+  EMO_EXCITED,
+  EMO_SLEEP,
+  EMO_SAD,
+  EMO_COUNT
+};
+static constexpr uint32_t FACE_EMOTION_MS = 5000;
+
 static BlinkPhase g_blink_phase = BLINK_WAIT;
 static uint32_t g_blink_phase_start_ms = 0;
 static uint32_t g_blink_phase_dur_ms = 4000;
 static float g_blink_amount = 0.0f;  // 0 = open, 1 = closed
 static bool g_face_active = false;
 static uint32_t g_face_last_draw_ms = 0;
+static FaceEmotion g_emotion = EMO_HAPPY;
+static uint32_t g_emotion_since_ms = 0;
 // Subtle gaze — pupils drift toward random nearby targets.
 static float g_look_x = 0.0f;
 static float g_look_y = 0.0f;
@@ -111,9 +123,13 @@ static void draw_price(const char* title, const char* value);
 static void draw_idle_or_price();
 static void draw_face(float blink01);
 static void draw_eyes(float blink01);
+static void draw_mouth();
 static void face_reset_blink();
+static void face_start_idle();
 static void face_update_look(uint32_t now);
 static void face_tick();
+static float face_effective_blink(float blink01);
+static const char* face_emotion_name(FaceEmotion e);
 static bool alloc_pcm_buffer();
 static void center_gfx(const char* msg, const GFXfont* font, int baseline_y, uint16_t fg);
 
@@ -427,19 +443,93 @@ static float ease_smoothstep(float t) {
   return t * t * (3.0f - 2.0f * t);
 }
 
+static const char* face_emotion_name(FaceEmotion e) {
+  switch (e) {
+    case EMO_HAPPY: return "happy";
+    case EMO_BORED: return "bored";
+    case EMO_EXCITED: return "excited";
+    case EMO_SLEEP: return "sleep";
+    case EMO_SAD: return "sad";
+    default: return "?";
+  }
+}
+
+// Emotion shapes the resting lid: sleep=shut, bored=half, others follow blink.
+static float face_effective_blink(float blink01) {
+  switch (g_emotion) {
+    case EMO_SLEEP:
+      return 1.0f;
+    case EMO_BORED: {
+      const float base = 0.42f;
+      return base + (1.0f - base) * blink01;
+    }
+    default:
+      return blink01;
+  }
+}
+
 // Pupil overlay after atlas blit (look offset). Cheap vs rebuilding the whole eye.
 static void draw_pupil_at(int cx, int cy) {
-  const int pupil_r = FACE_PUPIL_R;
-  const int px = cx + (int)lroundf(g_look_x);
-  const int py = cy + 2 + (int)lroundf(g_look_y);
+  int pupil_r = FACE_PUPIL_R;
+  float lx = g_look_x;
+  float ly = g_look_y;
+  if (g_emotion == EMO_EXCITED) pupil_r = FACE_PUPIL_R + 4;
+  if (g_emotion == EMO_SAD) {
+    pupil_r = FACE_PUPIL_R - 2;
+    ly += 5.0f;  // gaze droops
+  }
+  if (g_emotion == EMO_BORED) ly += 2.0f;
+
+  const int px = cx + (int)lroundf(lx);
+  const int py = cy + 2 + (int)lroundf(ly);
   tft.fillCircle(px, py, pupil_r, 0x10A2);
   tft.fillCircle(px - pupil_r / 3, py - pupil_r / 3, max(2, pupil_r / 4), 0xFFFF);
 }
 
+static void draw_mouth() {
+  const int mx = W / 2;
+  const int my = 168;
+  // Clear mouth band so emotion swaps don't leave ghosts.
+  tft.fillRect(mx - 50, my - 16, 100, 50, COL_BG);
+
+  switch (g_emotion) {
+    case EMO_HAPPY:
+      tft.fillRoundRect(mx - 36, my, 72, 22, 11, COL_FACE);
+      tft.fillRoundRect(mx - 36, my - 10, 72, 20, 11, COL_BG);
+      break;
+    case EMO_BORED:
+      tft.fillRoundRect(mx - 28, my + 6, 56, 8, 4, COL_FACE);
+      break;
+    case EMO_EXCITED:
+      tft.fillRoundRect(mx - 44, my - 2, 88, 28, 14, COL_FACE);
+      tft.fillRoundRect(mx - 44, my - 14, 88, 24, 12, COL_BG);
+      break;
+    case EMO_SLEEP:
+      tft.fillRoundRect(mx - 18, my + 4, 36, 14, 7, COL_FACE);
+      tft.fillRoundRect(mx - 14, my + 6, 28, 8, 4, COL_BG);
+      // Soft Zzz
+      tft.setFont(&FreeSans9pt7b);
+      tft.setTextColor(COL_FACE);
+      tft.setCursor(mx + 48, my - 8);
+      tft.print("z");
+      tft.setCursor(mx + 58, my - 22);
+      tft.print("z");
+      tft.setFont(nullptr);
+      break;
+    case EMO_SAD:
+      // Frown: cyan arc, cut with bg from below.
+      tft.fillCircle(mx, my + 4, 30, COL_FACE);
+      tft.fillCircle(mx, my + 16, 34, COL_BG);
+      break;
+    default:
+      break;
+  }
+}
+
 // Idle blink/look: blit pre-rendered eyelid frames, then composite pupils.
 static void draw_eyes(float blink01) {
-  // blink01 is already eased in face_tick — map straight to atlas frame.
-  const int fi = blink_eye_frame_index(blink01);
+  const float b = face_effective_blink(blink01);
+  const int fi = blink_eye_frame_index(b);
   const int pad = BLINK_EYE_PAD;
   const int box_y = FACE_EYE_Y - FACE_EYE_R - pad;
   const int box_lx = FACE_EYE_LX - FACE_EYE_R - pad;
@@ -449,17 +539,11 @@ static void draw_eyes(float blink01) {
   blink_eye_blit_frame(tft, box_rx, box_y, fi);
 
   // Pupil only while lid is still above mid-eye (avoids punching through closed lid).
-  if (blink01 < 0.50f) {
+  if (b < 0.50f) {
     draw_pupil_at(FACE_EYE_LX, FACE_EYE_Y);
     draw_pupil_at(FACE_EYE_RX, FACE_EYE_Y);
   }
 
-  static bool s_logged_blit = false;
-  if (!s_logged_blit) {
-    s_logged_blit = true;
-    Serial.printf("FACE: blit blink ACTIVE frames=%d size=%dx%d\n",
-                  BLINK_EYE_FRAMES, BLINK_EYE_W, BLINK_EYE_H);
-  }
   g_look_drawn_x = g_look_x;
   g_look_drawn_y = g_look_y;
   g_face_last_draw_ms = millis();
@@ -468,44 +552,65 @@ static void draw_eyes(float blink01) {
 static void draw_face(float blink01) {
   tft.fillScreen(COL_BG);
 
-  // Eyes + smile + blush only — no head plate / box.
-  const int mx = W / 2;
-  const int my = 168;
-  tft.fillRoundRect(mx - 36, my, 72, 22, 11, COL_FACE);
-  tft.fillRoundRect(mx - 36, my - 10, 72, 20, 11, COL_BG);
+  // Blush — happy / excited only.
+  if (g_emotion == EMO_HAPPY || g_emotion == EMO_EXCITED) {
+    tft.fillCircle(58, 140, g_emotion == EMO_EXCITED ? 8 : 6, 0xE1F0);
+    tft.fillCircle(W - 58, 140, g_emotion == EMO_EXCITED ? 8 : 6, 0xE1F0);
+  }
 
-  tft.fillCircle(58, 140, 6, 0xE1F0);
-  tft.fillCircle(W - 58, 140, 6, 0xE1F0);
-
+  draw_mouth();
   draw_eyes(blink01);
 
   g_face_active = true;
   g_face_last_draw_ms = millis();
-  Serial.printf("FACE: idle face up SPI=%uHz (blit atlas)\n",
+  Serial.printf("FACE: %s SPI=%uHz\n", face_emotion_name(g_emotion),
                 (unsigned)TFT_SPI_HZ);
 }
 
 static void face_reset_blink() {
   g_blink_phase = BLINK_WAIT;
-  g_blink_amount = 0.0f;
+  g_blink_amount = (g_emotion == EMO_SLEEP) ? 1.0f : 0.0f;
   g_blink_phase_start_ms = millis();
   g_blink_phase_dur_ms = 2500 + (uint32_t)(esp_random() % 2000);
   g_look_x = g_look_y = 0.0f;
   g_look_tx = g_look_ty = 0.0f;
   g_look_drawn_x = g_look_drawn_y = 999.0f;
   g_look_retarget_ms = millis() + 800 + (uint32_t)(esp_random() % 1200);
+  if (g_emotion_since_ms == 0) g_emotion_since_ms = millis();
+}
+
+// Restart idle face on happy and begin a fresh 5s emotion cycle.
+static void face_start_idle() {
+  g_emotion = EMO_HAPPY;
+  g_emotion_since_ms = millis();
+  face_reset_blink();
+  draw_face(g_blink_amount);
 }
 
 static void face_update_look(uint32_t now) {
+  if (g_emotion == EMO_SLEEP) {
+    g_look_x = g_look_y = g_look_tx = g_look_ty = 0.0f;
+    return;
+  }
+
+  float look_max_x = FACE_LOOK_MAX_X;
+  float look_max_y = FACE_LOOK_MAX_Y;
+  if (g_emotion == EMO_EXCITED) {
+    look_max_x = FACE_LOOK_MAX_X + 3.0f;
+    look_max_y = FACE_LOOK_MAX_Y + 2.0f;
+  } else if (g_emotion == EMO_BORED) {
+    look_max_x = FACE_LOOK_MAX_X * 0.5f;
+    look_max_y = FACE_LOOK_MAX_Y * 0.4f;
+  }
+
   if ((int32_t)(now - g_look_retarget_ms) >= 0) {
-    // Small random gaze targets (not much travel).
-    const float rx = ((int)(esp_random() % 2001) - 1000) / 1000.0f;  // -1..1
+    const float rx = ((int)(esp_random() % 2001) - 1000) / 1000.0f;
     const float ry = ((int)(esp_random() % 2001) - 1000) / 1000.0f;
-    g_look_tx = rx * FACE_LOOK_MAX_X;
-    g_look_ty = ry * FACE_LOOK_MAX_Y;
+    g_look_tx = rx * look_max_x;
+    g_look_ty = ry * look_max_y;
+    if (g_emotion == EMO_SAD) g_look_ty += 3.0f;
     g_look_retarget_ms = now + 1400 + (uint32_t)(esp_random() % 2600);
   }
-  // Ease toward target — slow enough to feel natural.
   g_look_x += (g_look_tx - g_look_x) * 0.06f;
   g_look_y += (g_look_ty - g_look_y) * 0.06f;
 }
@@ -516,66 +621,83 @@ static void face_tick() {
   if (WiFi.status() != WL_CONNECTED) return;
 
   const uint32_t now = millis();
-  const uint32_t elapsed = now - g_blink_phase_start_ms;
 
+  // Rotate emotions every 5s: happy → bored → excited → sleep → sad → …
+  if (g_emotion_since_ms == 0) g_emotion_since_ms = now;
+  if ((now - g_emotion_since_ms) >= FACE_EMOTION_MS) {
+    g_emotion = (FaceEmotion)((g_emotion + 1) % EMO_COUNT);
+    g_emotion_since_ms = now;
+    face_reset_blink();
+    draw_face(g_blink_amount);
+    return;
+  }
+
+  const uint32_t elapsed = now - g_blink_phase_start_ms;
   face_update_look(now);
 
-  switch (g_blink_phase) {
-    case BLINK_WAIT:
-      if (elapsed >= g_blink_phase_dur_ms) {
-        g_blink_phase = BLINK_CLOSE;
-        g_blink_phase_start_ms = now;
-        // Slightly longer so 8 atlas frames get ~30ms each on the blit path.
-        g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
+  if (g_emotion != EMO_SLEEP) {
+    switch (g_blink_phase) {
+      case BLINK_WAIT:
+        if (elapsed >= g_blink_phase_dur_ms) {
+          g_blink_phase = BLINK_CLOSE;
+          g_blink_phase_start_ms = now;
+          g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
+        }
+        break;
+      case BLINK_CLOSE: {
+        const uint32_t dur = g_blink_phase_dur_ms ? g_blink_phase_dur_ms : 1;
+        const float t = (float)elapsed / (float)dur;
+        g_blink_amount = ease_smoothstep(t);
+        if (elapsed >= g_blink_phase_dur_ms) {
+          g_blink_amount = 1.0f;
+          g_blink_phase = BLINK_HOLD;
+          g_blink_phase_start_ms = now;
+          g_blink_phase_dur_ms = 40 + (uint32_t)(esp_random() % 41);
+        }
+        break;
       }
-      break;
-    case BLINK_CLOSE: {
-      const uint32_t dur = g_blink_phase_dur_ms ? g_blink_phase_dur_ms : 1;
-      const float t = (float)elapsed / (float)dur;
-      g_blink_amount = ease_smoothstep(t);
-      if (elapsed >= g_blink_phase_dur_ms) {
+      case BLINK_HOLD:
         g_blink_amount = 1.0f;
-        g_blink_phase = BLINK_HOLD;
-        g_blink_phase_start_ms = now;
-        g_blink_phase_dur_ms = 40 + (uint32_t)(esp_random() % 41);
+        if (elapsed >= g_blink_phase_dur_ms) {
+          g_blink_phase = BLINK_OPEN;
+          g_blink_phase_start_ms = now;
+          g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
+        }
+        break;
+      case BLINK_OPEN: {
+        const uint32_t dur = g_blink_phase_dur_ms ? g_blink_phase_dur_ms : 1;
+        const float t = (float)elapsed / (float)dur;
+        g_blink_amount = 1.0f - ease_smoothstep(t);
+        if (elapsed >= g_blink_phase_dur_ms) {
+          g_blink_amount = 0.0f;
+          g_blink_phase = BLINK_WAIT;
+          g_blink_phase_start_ms = now;
+          g_blink_phase_dur_ms = 3000 + (uint32_t)(esp_random() % 4001);
+        }
+        break;
       }
-      break;
     }
-    case BLINK_HOLD:
-      g_blink_amount = 1.0f;
-      if (elapsed >= g_blink_phase_dur_ms) {
-        g_blink_phase = BLINK_OPEN;
-        g_blink_phase_start_ms = now;
-        g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
-      }
-      break;
-    case BLINK_OPEN: {
-      const uint32_t dur = g_blink_phase_dur_ms ? g_blink_phase_dur_ms : 1;
-      const float t = (float)elapsed / (float)dur;
-      g_blink_amount = 1.0f - ease_smoothstep(t);
-      if (elapsed >= g_blink_phase_dur_ms) {
-        g_blink_amount = 0.0f;
-        g_blink_phase = BLINK_WAIT;
-        g_blink_phase_start_ms = now;
-        g_blink_phase_dur_ms = 3000 + (uint32_t)(esp_random() % 4001);
-      }
-      break;
-    }
+  } else {
+    g_blink_amount = 1.0f;
+    g_blink_phase = BLINK_WAIT;
   }
 
   if (!g_face_active) {
     face_reset_blink();
-    draw_face(0.0f);
+    g_emotion_since_ms = now;
+    draw_face(g_blink_amount);
     return;
   }
 
-  const bool blinking = (g_blink_phase != BLINK_WAIT);
+  const bool blinking =
+      (g_emotion != EMO_SLEEP) && (g_blink_phase != BLINK_WAIT);
   const float look_dx = g_look_x - g_look_drawn_x;
   const float look_dy = g_look_y - g_look_drawn_y;
-  const bool look_moved = (look_dx * look_dx + look_dy * look_dy) > 0.15f;
+  const bool look_moved =
+      (g_emotion != EMO_SLEEP) &&
+      ((look_dx * look_dx + look_dy * look_dy) > 0.15f);
   const bool due = (now - g_face_last_draw_ms) >= FACE_FRAME_MS;
 
-  // Dirty-rect eye redraw as fast as SPI allows while blinking or looking.
   if (due && (blinking || look_moved)) {
     draw_eyes(g_blink_amount);
   }
@@ -591,8 +713,7 @@ static void draw_idle_or_price() {
     }
   }
   if (WiFi.status() == WL_CONNECTED) {
-    face_reset_blink();
-    draw_face(0.0f);
+    face_start_idle();
   }
 }
 
@@ -845,8 +966,7 @@ void setup() {
   if (WiFi.status() != WL_CONNECTED) {
     draw_status2("READY", "no wifi");
   } else {
-    face_reset_blink();
-    draw_face(0.0f);
+    face_start_idle();
   }
 
   (void)g_mic_ok;
@@ -886,7 +1006,6 @@ void loop() {
   if (g_price_showing && g_price_until_ms != 0 &&
       (int32_t)(millis() - g_price_until_ms) >= 0) {
     g_price_showing = false;
-    face_reset_blink();
-    draw_face(0.0f);
+    face_start_idle();
   }
 }
