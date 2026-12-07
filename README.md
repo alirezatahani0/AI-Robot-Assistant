@@ -33,7 +33,7 @@ uv run --env-file .env robot once --duration 5 --speaker esp32
 uv run robot record --seconds 8
 ```
 
-Each voice turn **opens** a Realtime WebSocket on BOOT (or Enter), streams laptop mic audio while you speak, waits for `response.done`, plays audio on the ESP, then **closes** the socket.
+Idle means **no** OpenAI connection. On BOOT (or Enter with `--no-boot`) the host opens Realtime, streams the laptop mic live with **server VAD** (reply starts when you stop talking — not after a fixed 5s), plays the reply on the ESP, then **closes** the socket and returns to idle.
 
 ### Claude + ESP price LCD
 

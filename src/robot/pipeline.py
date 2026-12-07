@@ -36,11 +36,15 @@ class VoicePipeline:
         return self.microphone.record(duration_sec=duration_sec, sample_rate=sample_rate)
 
     def wait_for_boot(self) -> None:
-        """Block until ESP BOOT arms /ptt (no-op for non-ESP speakers)."""
+        """Block until ESP BOOT arms /ptt. Does not open Realtime."""
         if isinstance(self.speaker, Esp32Speaker):
-            print(f"Waiting for BOOT on ESP {self.speaker.host} …", flush=True)
+            print(
+                f"Idle: waiting for BOOT on {self.speaker.host} "
+                "(no Realtime connection open) …",
+                flush=True,
+            )
             self.speaker.wait_push_to_talk()
-            print("BOOT pressed — starting Realtime session", flush=True)
+            print("BOOT pressed — opening Realtime connection now", flush=True)
 
     def _finish_realtime(self, result) -> TurnResult:
         if result.skipped:

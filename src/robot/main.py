@@ -159,14 +159,22 @@ def cmd_once(args: argparse.Namespace) -> int:
         if result.skipped and result.reason:
             print(result.reason, flush=True)
     else:
-        if getattr(args, "wait_boot", False):
+        # ESP path: never open Realtime until BOOT (unless --no-boot).
+        wait_boot = bool(getattr(args, "wait_boot", False)) or (
+            isinstance(pipeline.speaker, Esp32Speaker) and not getattr(args, "no_boot", False)
+        )
+        if wait_boot:
             try:
                 pipeline.wait_for_boot()
             except Exception as exc:  # noqa: BLE001
                 print(f"Error waiting for BOOT: {exc}", file=sys.stderr)
                 log.close()
                 return 1
-        # Connect first, then stream mic (BOOT / once voice path).
+        elif not getattr(args, "no_boot", False):
+            print(
+                "Tip: with --speaker esp32 this waits for BOOT automatically.",
+                flush=True,
+            )
         result = pipeline.run_voice_turn(duration_sec=args.duration)
         log.record(result, source="voice")
         if result.skipped and result.reason:
@@ -214,27 +222,32 @@ def cmd_loop(args: argparse.Namespace) -> int:
         return 1
 
     print(
-        "Realtime voice loop: BOOT → speak → reply → close socket. Ctrl+C to quit.\n",
+        "Realtime voice loop:\n"
+        "  1) Idle — no OpenAI connection\n"
+        "  2) BOOT → open connection → speak (live VAD)\n"
+        "  3) Reply plays → socket closes → back to idle\n"
+        "Ctrl+C to quit.\n",
         flush=True,
     )
     try:
         while True:
             if args.no_boot:
                 try:
-                    input("Press Enter to start a Realtime turn (Ctrl+C to quit)… ")
+                    input("Press Enter to open Realtime (Ctrl+C to quit)… ")
                 except EOFError:
                     print()
                     break
             else:
                 pipeline.wait_for_boot()
 
-            # BOOT/Enter → open socket → stream mic → reply → close
+            # Only now: open socket → live mic + server VAD → reply → close
             result = pipeline.run_voice_turn(duration_sec=args.duration)
             log.record(result, source="voice")
             if result.skipped:
                 print(f"Skipped: {result.reason}", flush=True)
             else:
                 print(f"Reply: {result.reply_text}", flush=True)
+            print("Turn done — connection closed.\n", flush=True)
     except KeyboardInterrupt:
         print("\nStopped.", flush=True)
     log.close()
@@ -299,13 +312,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_once = sub.add_parser("once", help="One text or Realtime voice turn")
     _add_backend_flags(p_once)
     _add_log_flag(p_once)
-    p_once.add_argument("--duration", type=float, default=5.0, help="Mic seconds")
+    p_once.add_argument(
+        "--duration",
+        type=float,
+        default=20.0,
+        help="Max turn seconds safety ceiling (VAD ends speech earlier)",
+    )
     p_once.add_argument("--text", type=str, default=None, help="Skip mic; text → agent")
     p_once.add_argument("--file", type=str, default=None, help="Load WAV → Realtime")
     p_once.add_argument(
         "--wait-boot",
         action="store_true",
-        help="Wait for ESP BOOT (/ptt) before recording",
+        help="Wait for ESP BOOT before connecting (default with --speaker esp32)",
+    )
+    p_once.add_argument(
+        "--no-boot",
+        action="store_true",
+        help="Do not wait for BOOT (connect immediately)",
     )
     p_once.set_defaults(func=cmd_once)
 
@@ -317,7 +340,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Typed text agent turns instead of Realtime",
     )
-    p_loop.add_argument("--duration", type=float, default=5.0, help="Listen seconds after BOOT")
+    p_loop.add_argument(
+        "--duration",
+        type=float,
+        default=20.0,
+        help="Max turn seconds safety ceiling (server VAD ends speech earlier)",
+    )
     p_loop.add_argument(
         "--no-boot",
         action="store_true",

@@ -107,6 +107,10 @@ static constexpr long FACE_TZ_OFFSET_SEC = 3 * 3600L + 30 * 60L;
 #ifndef FACE_FAST_DAY
 #define FACE_FAST_DAY 0
 #endif
+// Phase 2 daily moods / tea face / nap — off while we focus on Realtime voice.
+#ifndef FACE_MOOD_CYCLE
+#define FACE_MOOD_CYCLE 0
+#endif
 #if FACE_FAST_DAY
 static constexpr uint32_t FACE_VIRTUAL_DAY_MS = 5UL * 60UL * 1000UL;
 static constexpr uint32_t FACE_DAY_SPEEDUP =
@@ -826,11 +830,11 @@ static void face_reset_blink() {
   if (g_emotion_since_ms == 0) g_emotion_since_ms = millis();
 }
 
-// Restart idle face from time-of-day mood (Phase 2 daily moods).
+// Restart idle face (happy blink by default; moods optional via FACE_MOOD_CYCLE).
 static void face_start_idle() {
   g_emotion_morphing = false;
   g_reminder_until_ms = 0;
-#if FACE_FAST_DAY
+#if FACE_FAST_DAY && FACE_MOOD_CYCLE
   // First idle after boot starts at virtual 07:00 (morning bored), not midnight sleep.
   if (g_fast_day_epoch_ms == 0) {
     const uint32_t start_offset =
@@ -843,7 +847,12 @@ static void face_start_idle() {
   }
 #endif
   face_note_activity();
+#if FACE_MOOD_CYCLE
   g_emotion = face_desired_emotion(millis());
+#else
+  g_emotion = EMO_HAPPY;
+  Serial.println("FACE: mood cycle OFF — stay happy");
+#endif
   g_emotion_from = g_emotion_to = g_emotion;
   g_emotion_since_ms = millis();
   g_mood_check_ms = millis();
@@ -909,6 +918,7 @@ static void face_tick() {
     return;
   }
 
+#if FACE_MOOD_CYCLE
   // Tea/break reminder (Phase 2 #4): chime + excited face for a few seconds.
   if (g_reminder_until_ms != 0 && (int32_t)(now - g_reminder_until_ms) >= 0) {
     g_reminder_until_ms = 0;
@@ -947,6 +957,7 @@ static void face_tick() {
       }
     }
   }
+#endif
 
   const uint32_t elapsed = now - g_blink_phase_start_ms;
   face_apply_style();
