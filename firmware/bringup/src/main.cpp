@@ -96,6 +96,9 @@ enum FaceEmotion : uint8_t {
   EMO_EXCITED,
   EMO_SLEEP,
   EMO_SAD,
+  EMO_LISTEN,   // BOOT / mic open — attentive eyes
+  EMO_THINK,    // waiting for model reply
+  EMO_SPEAK,    // playing assistant audio
   EMO_COUNT
 };
 static constexpr uint32_t FACE_MORPH_MS = 550;  // smooth blend between emotions
@@ -176,6 +179,7 @@ static void draw_status2(const char* a, const char* b);
 static void draw_price(const char* title, const char* value);
 static void draw_idle_or_price();
 static void draw_face(float blink01);
+static void draw_face_features(float blink01);
 static void draw_eyes(float blink01);
 static void draw_mouth();
 static void draw_blush();
@@ -184,6 +188,7 @@ static void face_start_idle();
 static void face_update_look(uint32_t now);
 static void face_tick();
 static void face_begin_morph(FaceEmotion next);
+static bool face_set_state(const char* state);
 static void face_apply_style();
 static void face_note_activity();
 static void face_sfx_blink();
@@ -453,13 +458,17 @@ static void face_sfx_blink() {
 }
 
 static void face_sfx_emotion(FaceEmotion e) {
-  if (e == EMO_EXCITED) {
+  if (e == EMO_EXCITED || e == EMO_SPEAK) {
     speaker_beep_amp(880.0f, 45, 7000.0f);
     speaker_beep_amp(1320.0f, 55, 7500.0f);
   } else if (e == EMO_SAD) {
     speaker_beep_amp(420.0f, 90, 6500.0f);
   } else if (e == EMO_HAPPY) {
     speaker_beep_amp(990.0f, 40, 5500.0f);
+  } else if (e == EMO_LISTEN) {
+    speaker_beep_amp(1100.0f, 30, 5000.0f);
+  } else if (e == EMO_THINK) {
+    speaker_beep_amp(520.0f, 40, 4500.0f);
   }
 }
 
@@ -546,6 +555,9 @@ static const char* face_emotion_name(FaceEmotion e) {
     case EMO_EXCITED: return "excited";
     case EMO_SLEEP: return "sleep";
     case EMO_SAD: return "sad";
+    case EMO_LISTEN: return "listen";
+    case EMO_THINK: return "think";
+    case EMO_SPEAK: return "speak";
     default: return "?";
   }
 }
@@ -587,6 +599,35 @@ static EmotionStyle face_style_for(FaceEmotion e) {
       s.smile = -1.0f;
       s.mouth_w = 30.0f;
       s.mouth_h = 22.0f;
+      break;
+    case EMO_LISTEN:
+      // Wide attentive eyes, slight forward lean, small open mouth.
+      s.pupil_r = (float)FACE_PUPIL_R + 3.0f;
+      s.lid_base = 0.0f;
+      s.look_y_bias = -1.5f;
+      s.smile = 0.35f;
+      s.mouth_w = 26.0f;
+      s.mouth_h = 16.0f;
+      s.blush_r = 4.0f;
+      break;
+    case EMO_THINK:
+      // Very obvious “thinking”: heavy lids, pupils look hard aside, tiny flat mouth.
+      s.pupil_r = (float)FACE_PUPIL_R - 2.0f;
+      s.lid_base = 0.55f;
+      s.look_y_bias = 2.0f;
+      s.smile = 0.0f;
+      s.mouth_w = 14.0f;
+      s.mouth_h = 4.0f;
+      s.blush_r = 0.0f;
+      break;
+    case EMO_SPEAK:
+      // Bright eyes + bigger talking smile while reply plays.
+      s.pupil_r = (float)FACE_PUPIL_R + 2.0f;
+      s.lid_base = 0.0f;
+      s.smile = 1.0f;
+      s.mouth_w = 42.0f;
+      s.mouth_h = 26.0f;
+      s.blush_r = 7.0f;
       break;
     default:
       break;
@@ -693,6 +734,51 @@ static void face_begin_morph(FaceEmotion next) {
   face_sfx_emotion(next);
   Serial.printf("FACE: morph %s -> %s\n", face_emotion_name(g_emotion_from),
                 face_emotion_name(g_emotion_to));
+}
+
+// Host / BOOT conversation faces: listen | think | speak | idle.
+static bool face_set_state(const char* state) {
+  g_speak_until_ms = 0;
+  g_price_showing = false;
+  if (!state || state[0] == '\0') return false;
+  if (strcasecmp(state, "idle") == 0 || strcasecmp(state, "happy") == 0) {
+    face_start_idle();
+    return true;
+  }
+  FaceEmotion next = EMO_HAPPY;
+  if (strcasecmp(state, "listen") == 0 || strcasecmp(state, "listening") == 0) {
+    next = EMO_LISTEN;
+  } else if (strcasecmp(state, "think") == 0 || strcasecmp(state, "thinking") == 0) {
+    next = EMO_THINK;
+  } else if (strcasecmp(state, "speak") == 0 || strcasecmp(state, "speaking") == 0) {
+    next = EMO_SPEAK;
+  } else {
+    return false;
+  }
+  face_note_activity();
+  // Bias gaze for conversation poses (snap — no slow morph so think is obvious).
+  if (next == EMO_THINK) {
+    g_look_tx = 14.0f;
+    g_look_ty = -1.0f;
+  } else if (next == EMO_LISTEN) {
+    g_look_tx = 0.0f;
+    g_look_ty = -3.0f;
+  } else if (next == EMO_SPEAK) {
+    g_look_tx = 0.0f;
+    g_look_ty = 0.0f;
+  }
+  g_look_x = g_look_tx;
+  g_look_y = g_look_ty;
+  g_emotion_morphing = false;
+  g_emotion = next;
+  g_emotion_from = g_emotion_to = next;
+  g_style = face_style_for(next);
+  face_sfx_emotion(next);
+  face_reset_blink();
+  // Full redraw so listen→think isn't a subtle partial blit.
+  draw_face(0.0f);
+  Serial.printf("FACE: state -> %s\n", face_emotion_name(next));
+  return true;
 }
 
 // Resting lid from style, then blink closes the rest of the way.
@@ -1180,6 +1266,16 @@ static void http_begin() {
     draw_price(g_price_title, g_price_value);
     g_http.send(200, "text/plain", "OK");
   });
+  // Host: GET /face?state=listen|think|speak|idle
+  g_http.on("/face", HTTP_GET, []() {
+    String state = g_http.arg("state");
+    state.trim();
+    if (!face_set_state(state.c_str())) {
+      g_http.send(400, "text/plain", "state=listen|think|speak|idle");
+      return;
+    }
+    g_http.send(200, "text/plain", "OK");
+  });
   g_http.begin();
 }
 
@@ -1319,9 +1415,8 @@ void loop() {
     (void)held;
 
     g_ptt_pending = true;
-    face_note_activity();
-    g_speak_until_ms = millis() + 10000;  // SPEAK screen auto-clears
-    draw_status2("SPEAK", "5 seconds");
+    // No SPEAK text screen — attentive listening face until host drives think/speak/idle.
+    face_set_state("listen");
     if (g_spk_ok) {
       speaker_beep(1400.0f, 90);
     }

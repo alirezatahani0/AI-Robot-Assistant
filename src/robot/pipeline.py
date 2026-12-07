@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from robot.agent.base import Agent, AgentReply
@@ -46,8 +47,18 @@ class VoicePipeline:
             self.speaker.wait_push_to_talk()
             print("BOOT pressed — opening Realtime connection now", flush=True)
 
+    def _set_face(self, state: str) -> None:
+        if not isinstance(self.speaker, Esp32Speaker):
+            return
+        try:
+            self.speaker.set_face(state)
+            print(f"Face: {state}", flush=True)
+        except DeviceError as exc:
+            print(f"Face '{state}' skipped: {exc}", flush=True)
+
     def _finish_realtime(self, result) -> TurnResult:
         if result.skipped:
+            self._set_face("idle")
             return TurnResult(
                 user_text="",
                 reply_text="",
@@ -55,15 +66,20 @@ class VoicePipeline:
                 reason=result.reason,
             )
         if not result.reply_audio.is_empty:
+            # Keep thinking face visible briefly even if the model replies fast.
+            time.sleep(0.7)
+            self._set_face("speak")
             try:
                 self.speaker.play(result.reply_audio)
             except DeviceError as exc:
+                self._set_face("idle")
                 return TurnResult(
                     user_text=result.transcript,
                     reply_text=result.transcript,
                     skipped=True,
                     reason=f"Realtime ok but speaker failed: {exc}",
                 )
+        self._set_face("idle")
         text = result.transcript or "(audio reply)"
         return TurnResult(user_text="", reply_text=text, skipped=False, reason=result.reason)
 
@@ -76,17 +92,25 @@ class VoicePipeline:
                 skipped=True,
                 reason="No speech detected (silence or empty audio).",
             )
+        self._set_face("think")
         try:
             result = run_oneshot_turn(chunk)
         except RealtimeError as exc:
+            self._set_face("idle")
             return TurnResult(user_text="", reply_text="", skipped=True, reason=str(exc))
         return self._finish_realtime(result)
 
     def run_voice_turn(self, duration_sec: float = 5.0) -> TurnResult:
         """Live path: connect first, stream mic, one reply, close."""
+        self._set_face("listen")
         try:
-            result = run_oneshot_listen(self.microphone, duration_sec=duration_sec)
+            result = run_oneshot_listen(
+                self.microphone,
+                duration_sec=duration_sec,
+                on_phase=self._set_face,
+            )
         except RealtimeError as exc:
+            self._set_face("idle")
             return TurnResult(user_text="", reply_text="", skipped=True, reason=str(exc))
         return self._finish_realtime(result)
 

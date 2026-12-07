@@ -424,13 +424,23 @@ def run_oneshot_listen(
     client: OpenAI | None = None,
     response_timeout_sec: float = DEFAULT_RESPONSE_TIMEOUT_SEC,
     close_timeout_sec: float = DEFAULT_CLOSE_TIMEOUT_SEC,  # noqa: ARG001
+    on_phase: Callable[[str], None] | None = None,
 ) -> RealtimeTurnResult:
     """Live BOOT path: connect → stream mic with server VAD → one reply → close.
 
     ``duration_sec`` is only a safety ceiling (max turn length), not a fixed
     record-then-send window. Speech end is detected by server VAD.
+
+    ``on_phase`` is called with ``listen`` / ``think`` for ESP face updates.
     """
     del microphone  # live capture uses PortAudio directly for a stoppable stream
+
+    def _phase(name: str) -> None:
+        if on_phase is not None:
+            try:
+                on_phase(name)
+            except Exception as exc:  # noqa: BLE001
+                print(f"Realtime phase '{name}' hook failed: {exc}", flush=True)
     model_name = _resolve_model(model)
     voice_name = _resolve_voice(voice)
     instr = _resolve_instructions(instructions)
@@ -470,6 +480,7 @@ def run_oneshot_listen(
                 session=_session_config_live(model=model_name, voice=voice_name, instructions=instr)
             )
             print("Realtime: connected — speak now (VAD ends your turn)", flush=True)
+            _phase("listen")
 
             def _on_pcm(pcm: bytes) -> None:
                 if stop_mic.is_set():
@@ -487,6 +498,7 @@ def run_oneshot_listen(
 
             started = time.monotonic()
             deadline = started + max(max_turn_sec, response_timeout_sec)
+            thinking = False
 
             for event in conn:
                 et = _event_type(event)
@@ -506,10 +518,16 @@ def run_oneshot_listen(
                     print("Realtime: speech ended — waiting for reply", flush=True)
                     # Stop sending more mic audio; VAD will create the response.
                     stop_mic.set()
+                    if not thinking:
+                        thinking = True
+                        _phase("think")
                     continue
 
                 if et == "response.created":
                     stop_mic.set()
+                    if not thinking:
+                        thinking = True
+                        _phase("think")
                     continue
 
                 if et in {"response.output_audio.delta", "response.audio.delta"}:

@@ -1,6 +1,6 @@
 # Robot — host + ESP32 desk face
 
-Assistant-robot host for an **ESP32 + ST7789** desk robot. The Mac/Linux host drives the text agent and (next) **OpenAI Realtime** mic ↔ ESP audio. Local Whisper STT and system TTS were removed.
+Assistant-robot host for an **ESP32 + ST7789** desk robot. Voice uses **OpenAI Realtime** (BOOT → live mic ↔ ESP speaker). Local Whisper STT, system TTS, and the Claude text agent were removed.
 
 ## Quick start (macOS / Linux)
 
@@ -9,39 +9,25 @@ Requires **Python 3.12+** and [uv](https://docs.astral.sh/uv/).
 ```bash
 # Install uv if needed: curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync
+cp .env.example .env   # set OPENAI_API_KEY + ROBOT_ESP_HOST
 
 # Check audio devices + pin maps
 uv run robot status
 
-# LCD eye demo on the Mac (240×240 pygame window — no ESP32 needed)
+# LCD eye demo on the Mac (no ESP32 needed)
 uv run robot eyes
 
-# Text → agent (stub by default; use --agent claude with ANTHROPIC_API_KEY)
-uv run robot once --text "hello"
-
-# Interactive typed loop
-uv run robot loop --text-loop
-
 # BOOT → OpenAI Realtime one-shot → play on ESP → close socket
-# Requires OPENAI_API_KEY in .env
 uv run --env-file .env robot loop --speaker esp32
 
-# One Realtime turn from mic (optional --wait-boot)
-uv run --env-file .env robot once --duration 5 --speaker esp32
+# One Realtime turn (waits for BOOT with --speaker esp32)
+uv run --env-file .env robot once --speaker esp32
 
 # Record mic to WAV (no transcription)
 uv run robot record --seconds 8
 ```
 
-Idle means **no** OpenAI connection. On BOOT (or Enter with `--no-boot`) the host opens Realtime, streams the laptop mic live with **server VAD** (reply starts when you stop talking — not after a fixed 5s), plays the reply on the ESP, then **closes** the socket and returns to idle.
-
-### Claude + ESP price LCD
-
-```bash
-cp .env.example .env   # set ANTHROPIC_API_KEY, ROBOT_ESP_HOST
-uv run --env-file .env robot once --text "hello" --agent claude --speaker esp32
-uv run --env-file .env robot loop --text-loop --agent claude --speaker esp32
-```
+Idle means **no** OpenAI connection. On BOOT (or Enter with `--no-boot`) the host opens Realtime, streams the laptop mic live with **server VAD** (reply starts when you stop talking), plays the reply on the ESP, then **closes** the socket and returns to idle.
 
 ## What shipped
 
@@ -49,30 +35,24 @@ uv run --env-file .env robot loop --text-loop --agent claude --speaker esp32
 |---------|------|
 | `robot.device` | `Microphone` / `Speaker` / `Display`; `Laptop*` + `Esp32*` adapters + pin maps |
 | `robot.display` | Eye animation demo on `Display` |
-| `robot.agent` | `StubAgent` / `ClaudeAgent` |
-| `robot.pipeline` | Mic/speaker helpers + text agent turns (Realtime next) |
-| `robot.main` | CLI: `status`, `eyes`, `display demo`, `once`, `loop`, `record` |
+| `robot.realtime` | OpenAI Realtime one-shot voice turns |
+| `robot.pipeline` | Mic/speaker helpers + Realtime wiring |
+| `robot.main` | CLI: `status`, `eyes`, `once`, `loop`, `record` |
 
 ## Architecture
 
 ```
-┌─────────────┐                         ┌──────────────┐
-│ Microphone  │──▶ (OpenAI Realtime) ──▶│ Agent / reply│──▶ Speaker / ESP
-│ (device I/O)│      pending            │ Claude/stub  │    + price LCD
-└─────────────┘                         └──────────────┘
-
-Display ──▶ eyes (`robot eyes` / pygame today; Esp32Display later)
+BOOT (/ptt) ──▶ open Realtime WS ──▶ stream mic audio ──▶ audio reply ──▶ ESP PLAY
+                     ▲                                         │
+                     └──────── close socket after response.done ┘
 ```
-
-- Keep **device I/O behind adapters**. Firmware implements capture/play/draw — or streams PCM to this host.
-- Text agent works now; Realtime replaces the old STT → TTS chain.
 
 ## Empty / error cases
 
-- **No mic / permission denied** — clear message; use `--text` / `--text-loop`, or `record` after fixing permissions.
-- **Silence / empty audio** — turn skipped.
-- **Audio without Realtime** — skipped with a pending message.
+- **No mic / permission denied** — grant OS mic access; or use `--file` / `record`.
+- **Silence / no speech before timeout** — turn skipped; press BOOT again.
 - **Missing WAV** — file-not-found from `--file`.
+- **Missing `OPENAI_API_KEY`** — Realtime turns fail with a clear message.
 
 ## ST7789 LCD wiring (ESP32 DevKit defaults)
 
@@ -120,12 +100,12 @@ Power from USB. Keep LCD wiring as above — these GPIOs do not overlap.
 
 Firmware drives GPIO **13** HIGH so the amp leaves shutdown. Without `SD → 13`, this module stays silent.
 
-Bring-up firmware (`firmware/bringup`) plays a short beep on boot (press **BOOT** for another), prints mic RMS on serial, and keeps cycling faces. OTA: `pio run -e esp32dev_ota -t upload`.
+Bring-up firmware (`firmware/bringup`) plays a short beep on boot (press **BOOT** for another), prints mic RMS on serial, and keeps the happy idle face. OTA: `pio run -e esp32dev_ota -t upload`.
 
 ## Next
 
-- Wire **OpenAI Realtime** (set `OPENAI_API_KEY`) for live mic ↔ ESP speaker audio.
-- Keep the Python `Microphone` / `Speaker` / `Display` interfaces stable.
+- Optional Realtime tools (live prices / web search) when needed.
+- ESP onboard mic instead of laptop mic.
 
 ## Project layout
 
@@ -133,7 +113,7 @@ Bring-up firmware (`firmware/bringup`) plays a short beep on boot (press **BOOT*
 src/robot/
   device/     # I/O adapters (laptop, esp32) + pin maps
   display/    # eye animations on Display
-  agent/      # StubAgent / ClaudeAgent
+  realtime/   # OpenAI Realtime one-shot sessions
   pipeline.py
   main.py     # CLI
 firmware/bringup/   # ESP32 face + I2S + OTA

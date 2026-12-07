@@ -169,6 +169,19 @@ class Esp32Speaker(Speaker):
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise DeviceError(f"ESP price display failed: {exc}") from exc
 
+    def set_face(self, state: str) -> None:
+        """Drive conversation face: listen | think | speak | idle."""
+        from urllib.parse import quote
+
+        s = (state or "idle").strip().lower()
+        url = f"http://{self.host}/face?state={quote(s, safe='')}"
+        try:
+            with urllib.request.urlopen(url, timeout=2.5) as resp:
+                if resp.status >= 400:
+                    raise DeviceError(f"ESP face HTTP {resp.status}")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise DeviceError(f"ESP face '{s}' failed: {exc}") from exc
+
     def wait_push_to_talk(self, poll_sec: float = 0.2) -> None:
         """Block until ESP BOOT is pressed (GET /ptt returns 1)."""
         url = f"http://{self.host}/ptt"

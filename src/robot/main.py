@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from robot.agent import ClaudeAgent, StubAgent
+from robot.agent import StubAgent
 from robot.device import (
     DEFAULT_INMP441_PINS,
     DEFAULT_MAX98357A_PINS,
@@ -42,13 +42,7 @@ def build_pipeline(args: argparse.Namespace) -> VoicePipeline:
     else:
         speaker = LaptopSpeaker()
 
-    agent_kind = getattr(args, "agent", "stub")
-    if agent_kind == "claude":
-        agent = ClaudeAgent()
-        print(f"Agent (text): Claude ({agent.model})", flush=True)
-    else:
-        agent = StubAgent()
-        print("Agent (text): StubAgent", flush=True)
+    agent = StubAgent()  # optional --text / --text-loop only; voice uses Realtime
 
     key_set = bool((os.environ.get("OPENAI_API_KEY") or "").strip())
     print(
@@ -83,9 +77,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         f"Realtime: {os.environ.get('ROBOT_REALTIME_MODEL', DEFAULT_MODEL)} "
         f"({'ready' if key_set else 'needs OPENAI_API_KEY'})"
     )
-    print("Text agent: StubAgent | Claude (`--agent claude`)")
+    print("Voice: OpenAI Realtime on BOOT (`robot loop --speaker esp32`)")
     print("Speaker: laptop | esp32 (`--speaker esp32`)")
-    print("Voice loop: `robot loop` waits for ESP BOOT → one Realtime turn → close")
     print(f"LCD simulator: {ST7789_WIDTH}×{ST7789_HEIGHT} ST7789 (`robot eyes`)")
     print("ST7789 → ESP32 wiring (module SCL/SDA = SPI SCK/MOSI, not I2C):")
     for module, signal, gpio in DEFAULT_ST7789_PINS.as_table_rows():
@@ -271,12 +264,6 @@ def cmd_record(args: argparse.Namespace) -> int:
 
 
 def _add_backend_flags(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--agent",
-        choices=("stub", "claude"),
-        default=os.environ.get("ROBOT_AGENT", "stub"),
-        help="Text-brain backend (default: stub). Env: ROBOT_AGENT",
-    )
     parser.add_argument(
         "--speaker",
         choices=("laptop", "esp32"),

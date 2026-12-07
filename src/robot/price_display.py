@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# Claude appends this; host strips it before speaking / printing.
+# Optional machine tag for ESP price LCD (Realtime tools can use later).
 PRICE_TAG_RE = re.compile(
     r"\[\[\s*PRICE\s*\|\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\]\]",
     re.IGNORECASE,
