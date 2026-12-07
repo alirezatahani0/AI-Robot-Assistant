@@ -1,4 +1,4 @@
-"""Append-only conversation log: STT transcript + agent reply per turn."""
+"""Append-only conversation log: user text + agent reply per turn."""
 
 from __future__ import annotations
 
@@ -31,7 +31,6 @@ class ConversationLog:
             "ts": ts,
             "source": source,
             "you": result.user_text,
-            "stt": result.user_text,
             "agent": result.reply_text,
             "skipped": result.skipped,
             "reason": result.reason,
@@ -42,8 +41,8 @@ class ConversationLog:
         if result.skipped:
             print(f"[{ts}] Skipped: {result.reason}", flush=True)
             if result.user_text:
-                print(f"[{ts}] STT (partial): {result.user_text}", flush=True)
+                print(f"[{ts}] You (partial): {result.user_text}", flush=True)
             return
 
-        print(f"[{ts}] You / STT: {result.user_text}", flush=True)
-        print(f"[{ts}] Agent:     {result.reply_text}", flush=True)
+        print(f"[{ts}] You:   {result.user_text}", flush=True)
+        print(f"[{ts}] Agent: {result.reply_text}", flush=True)

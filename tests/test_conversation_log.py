@@ -1,4 +1,4 @@
-"""Conversation log writes You/STT/Agent rows."""
+"""Conversation log writes You/Agent rows."""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ def test_conversation_log_writes_jsonl(tmp_path: Path) -> None:
     assert len(lines) == 2
     row = json.loads(lines[0])
     assert row["you"] == "hello"
-    assert row["stt"] == "hello"
     assert row["agent"] == "Hi there"
+    assert "stt" not in row
     assert row["skipped"] is False
     skip = json.loads(lines[1])
     assert skip["skipped"] is True

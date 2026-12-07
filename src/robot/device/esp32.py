@@ -95,7 +95,7 @@ class Esp32Speaker(Speaker):
         clipped = np.clip(x, -1.0, 1.0)
         pcm = np.round(clipped * 32767.0).astype("<i2").tobytes()
         # Some bringup builds still cap a single PLAY at ~3s. Chunk longer
-        # Jamie/web-search replies so the ESP never rejects with ERR.
+        # replies so the ESP never rejects with ERR.
         chunk_bytes = 16_000 * 2 * 2  # 2.0s per TCP play (even byte count)
         hard_cap = 16_000 * 2 * 30
         if len(pcm) > hard_cap:
@@ -151,8 +151,6 @@ class Esp32Speaker(Speaker):
             done = _recv_line(sock, max(self.timeout_sec, 45.0))
             if done != "OK":
                 raise OSError(f"ESP play finished with {done!r}, expected 'OK'")
-    def speak_hint(self) -> str | None:
-        return f"esp32:{self.host}:{self.port}"
 
     def show_price(self, title: str, value: str) -> None:
         """Push a price card to the bringup LCD via GET /price (shows ~10s)."""

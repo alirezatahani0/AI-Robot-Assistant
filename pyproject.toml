@@ -1,7 +1,7 @@
 [project]
 name = "robot"
 version = "0.1.0"
-description = "Assistant robot host MVP: laptop mic → STT → agent stub → TTS → speakers (ESP32 later)"
+description = "Assistant robot host: devices + text agent (OpenAI Realtime next)"
 readme = "README.md"
 authors = [
     { name = "Cursor Agent", email = "cursoragent@cursor.com" }
@@ -9,7 +9,6 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.17.0",
-    "faster-whisper>=1.2.1",
     "numpy>=2.5.4",
     "pygame>=2.6.1",
     "sounddevice>=0.5.6",

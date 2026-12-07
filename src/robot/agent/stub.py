@@ -6,7 +6,7 @@ from robot.agent.base import Agent, AgentReply
 
 
 class StubAgent(Agent):
-    """Simple reply path so the listen → think → speak loop is end-to-end."""
+    """Simple reply path for text turns without a cloud agent."""
 
     def reply(self, user_text: str) -> AgentReply:
         text = (user_text or "").strip()

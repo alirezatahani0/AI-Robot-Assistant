@@ -4,11 +4,7 @@ from __future__ import annotations
 
 import os
 import platform
-import queue
-import shutil
 import sys
-from collections.abc import Iterator
-from typing import Optional
 
 import numpy as np
 import sounddevice as sd
@@ -132,46 +128,6 @@ class LaptopMicrophone(Microphone):
 
         return AudioChunk(samples=samples, sample_rate=sample_rate)
 
-    def iter_blocks(
-        self,
-        sample_rate: int = 16_000,
-        block_sec: float = 0.4,
-    ) -> Iterator[AudioChunk]:
-        """Yield short mic blocks until the caller stops iterating."""
-        devices = self.list_devices()
-        if not devices:
-            raise DeviceError(
-                "No microphone found. Plug in a mic, grant OS permission "
-                "(System Settings → Privacy → Microphone on macOS), or run "
-                "with --stt mock to skip live capture."
-            )
-
-        blocksize = max(1, int(sample_rate * block_sec))
-        pending: queue.Queue[np.ndarray] = queue.Queue()
-
-        def _callback(indata, frames, time, status) -> None:  # noqa: ARG001
-            pending.put(np.array(indata, dtype=np.float32, copy=True))
-
-        try:
-            stream = sd.InputStream(
-                samplerate=sample_rate,
-                channels=1,
-                dtype="float32",
-                blocksize=blocksize,
-                callback=_callback,
-            )
-        except Exception as exc:  # noqa: BLE001
-            raise DeviceError(
-                f"Microphone streaming failed: {exc}. "
-                "Check permissions and that another app is not locking the device."
-            ) from exc
-
-        with stream:
-            while True:
-                data = pending.get()
-                samples = np.asarray(data, dtype=np.float32).reshape(-1)
-                yield AudioChunk(samples=samples, sample_rate=sample_rate)
-
 
 class LaptopSpeaker(Speaker):
     """Laptop / desktop speakers stand-in for the future ESP32 amp/speaker."""
@@ -186,25 +142,13 @@ class LaptopSpeaker(Speaker):
         devices = self.list_devices()
         if not devices:
             raise DeviceError(
-                "No speaker/output device found. Connect speakers/headphones "
-                "or use a TTS backend that does not need PortAudio playback "
-                "(macOS `say` / Linux `espeak-ng`)."
+                "No speaker/output device found. Connect speakers/headphones."
             )
 
         try:
             sd.play(chunk.samples, samplerate=chunk.sample_rate, blocking=True)
         except Exception as exc:  # noqa: BLE001
             raise DeviceError(f"Speaker playback failed: {exc}") from exc
-
-    def speak_hint(self) -> Optional[str]:
-        system = platform.system().lower()
-        if system == "darwin" and shutil.which("say"):
-            return "say"
-        if shutil.which("espeak-ng"):
-            return "espeak-ng"
-        if shutil.which("espeak"):
-            return "espeak"
-        return None
 
 
 def describe_host() -> str:

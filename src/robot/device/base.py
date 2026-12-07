@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Optional
-
 import numpy as np
 
 
@@ -32,7 +30,7 @@ class AudioChunk:
 
 
 class Microphone(ABC):
-    """Capture microphone audio for STT."""
+    """Capture microphone audio for the host / Realtime path."""
 
     @abstractmethod
     def list_devices(self) -> list[str]:
@@ -44,7 +42,7 @@ class Microphone(ABC):
 
 
 class Speaker(ABC):
-    """Play audio or speak text through the device output path."""
+    """Play PCM audio through the device output path."""
 
     @abstractmethod
     def list_devices(self) -> list[str]:
@@ -53,10 +51,6 @@ class Speaker(ABC):
     @abstractmethod
     def play(self, chunk: AudioChunk) -> None:
         """Play PCM audio. Raises DeviceError on failure."""
-
-    def speak_hint(self) -> Optional[str]:
-        """Optional backend hint (e.g. 'say', 'espeak-ng') for TTS engines."""
-        return None
 
 
 class Display(ABC):

@@ -1,4 +1,4 @@
-"""Thin listen → STT → agent → TTS pipeline with clear extension points."""
+"""Host audio helpers + agent turns (no STT/TTS — OpenAI Realtime next)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,11 @@ from robot.agent.base import Agent, AgentReply
 from robot.device.base import AudioChunk, DeviceError, Microphone, Speaker
 from robot.device.esp32 import Esp32Speaker
 from robot.price_display import split_price_tag
-from robot.stt.base import SpeechToText, SttError
-from robot.tts.base import TextToSpeech, TtsError
+
+REALTIME_PENDING = (
+    "Speech-to-text and text-to-speech were removed. "
+    "OpenAI Realtime (mic ↔ ESP audio) is next."
+)
 
 
 @dataclass
@@ -21,18 +24,16 @@ class TurnResult:
 
 
 class VoicePipeline:
+    """Mic/speaker I/O + text agent. Voice audio turns wait for Realtime."""
+
     def __init__(
         self,
         microphone: Microphone,
         speaker: Speaker,
-        stt: SpeechToText,
-        tts: TextToSpeech,
         agent: Agent,
     ) -> None:
         self.microphone = microphone
         self.speaker = speaker
-        self.stt = stt
-        self.tts = tts
         self.agent = agent
 
     def listen_once(self, duration_sec: float = 4.0, sample_rate: int = 16_000) -> AudioChunk:
@@ -44,25 +45,17 @@ class VoicePipeline:
                 user_text="",
                 reply_text="",
                 skipped=True,
-                reason="No speech detected (silence or empty audio). Try speaking louder or closer to the mic.",
+                reason="No speech detected (silence or empty audio).",
             )
-
-        try:
-            transcript = self.stt.transcribe(chunk)
-        except SttError as exc:
-            return TurnResult(user_text="", reply_text="", skipped=True, reason=str(exc))
-
-        if transcript.is_empty:
-            return TurnResult(
-                user_text="",
-                reply_text="",
-                skipped=True,
-                reason="STT returned empty text. Try a longer utterance or check the mic.",
-            )
-
-        return self.run_text_turn(transcript.text)
+        return TurnResult(
+            user_text="",
+            reply_text="",
+            skipped=True,
+            reason=REALTIME_PENDING,
+        )
 
     def run_text_turn(self, user_text: str) -> TurnResult:
+        """Agent reply only — no TTS. Price tags still push to ESP LCD when present."""
         reply = self.agent.reply(user_text)
         raw = (reply.text or "").strip()
         spoken, price = split_price_tag(raw)
@@ -76,32 +69,14 @@ class VoicePipeline:
             try:
                 self.speaker.show_price(price.title, price.value)
             except DeviceError as exc:
-                # LCD is best-effort — still speak the answer.
                 print(f"Price LCD skipped: {exc}", flush=True)
 
-        try:
-            # Prefer PCM → Speaker so ESP32 / laptop routing stays swappable.
-            try:
-                chunk = self.tts.synthesize(spoken, sample_rate=16_000)
-            except TtsError:
-                self.tts.speak(spoken)
-            else:
-                self.speaker.play(chunk)
-        except (TtsError, DeviceError) as exc:
-            return TurnResult(
-                user_text=user_text,
-                reply_text=spoken,
-                skipped=True,
-                reason=f"TTS/speaker failed: {exc}",
-            )
+        print(f"Agent: {spoken}", flush=True)
         return TurnResult(user_text=user_text, reply_text=spoken)
 
     def speak(self, text: str) -> None:
-        try:
-            chunk = self.tts.synthesize(text, sample_rate=16_000)
-            self.speaker.play(chunk)
-        except TtsError:
-            self.tts.speak(text)
+        """No TTS backend — print only until Realtime lands."""
+        print(f"(no TTS) {text}", flush=True)
 
 
 def save_wav_mono(chunk: AudioChunk, path: str) -> None:
@@ -119,7 +94,7 @@ def save_wav_mono(chunk: AudioChunk, path: str) -> None:
 
 
 def load_wav_mono(path: str, target_rate: int = 16_000) -> AudioChunk:
-    """Load a WAV file for `--file` demos without a live mic."""
+    """Load a WAV file for demos without a live mic."""
     import wave
 
     import numpy as np
