@@ -1,4 +1,4 @@
-"""Lightweight smoke tests (no mic / no model download)."""
+"""Lightweight smoke tests (no mic / no network)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import numpy as np
 
 from robot.agent import StubAgent
 from robot.device.base import AudioChunk, Microphone, Speaker
-from robot.pipeline import REALTIME_PENDING, VoicePipeline
+from robot.pipeline import VoicePipeline
 
 
 class _FakeMic(Microphone):
@@ -39,11 +39,3 @@ def test_empty_audio_skipped() -> None:
     result = pipe.run_audio_turn(empty)
     assert result.skipped
     assert result.reason
-
-
-def test_audio_turn_waits_for_realtime() -> None:
-    pipe = VoicePipeline(_FakeMic(), _FakeSpeaker(), StubAgent())
-    chunk = AudioChunk(samples=np.ones(1600, dtype=np.float32) * 0.2, sample_rate=16_000)
-    result = pipe.run_audio_turn(chunk)
-    assert result.skipped
-    assert result.reason == REALTIME_PENDING

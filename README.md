@@ -22,11 +22,18 @@ uv run robot once --text "hello"
 # Interactive typed loop
 uv run robot loop --text-loop
 
+# BOOT → OpenAI Realtime one-shot → play on ESP → close socket
+# Requires OPENAI_API_KEY in .env
+uv run --env-file .env robot loop --speaker esp32
+
+# One Realtime turn from mic (optional --wait-boot)
+uv run --env-file .env robot once --duration 5 --speaker esp32
+
 # Record mic to WAV (no transcription)
 uv run robot record --seconds 8
 ```
 
-Voice turns (`robot once` without `--text`, or `robot loop` without `--text-loop`) print that **OpenAI Realtime** is next.
+Each voice turn **opens** a Realtime WebSocket on BOOT (or Enter), streams laptop mic audio while you speak, waits for `response.done`, plays audio on the ESP, then **closes** the socket.
 
 ### Claude + ESP price LCD
 

@@ -1,4 +1,4 @@
-"""CLI entrypoint: host device helpers + text agent (Realtime audio next)."""
+"""CLI entrypoint: devices, text agent, OpenAI Realtime one-shot voice."""
 
 from __future__ import annotations
 
@@ -24,7 +24,8 @@ from robot.device import (
 )
 from robot.conversation_log import ConversationLog, DEFAULT_LOG_PATH
 from robot.display import run_eye_demo
-from robot.pipeline import REALTIME_PENDING, VoicePipeline, load_wav_mono, save_wav_mono
+from robot.pipeline import VoicePipeline, load_wav_mono, save_wav_mono
+from robot.realtime.session import DEFAULT_MODEL
 
 
 def build_pipeline(args: argparse.Namespace) -> VoicePipeline:
@@ -44,12 +45,17 @@ def build_pipeline(args: argparse.Namespace) -> VoicePipeline:
     agent_kind = getattr(args, "agent", "stub")
     if agent_kind == "claude":
         agent = ClaudeAgent()
-        print(f"Agent: Claude ({agent.model})", flush=True)
+        print(f"Agent (text): Claude ({agent.model})", flush=True)
     else:
         agent = StubAgent()
-        print("Agent: StubAgent", flush=True)
+        print("Agent (text): StubAgent", flush=True)
 
-    print(REALTIME_PENDING, flush=True)
+    key_set = bool((os.environ.get("OPENAI_API_KEY") or "").strip())
+    print(
+        f"Realtime: model={os.environ.get('ROBOT_REALTIME_MODEL', DEFAULT_MODEL)} "
+        f"({'OPENAI_API_KEY set' if key_set else 'OPENAI_API_KEY missing'})",
+        flush=True,
+    )
     return VoicePipeline(microphone=mic, speaker=speaker, agent=agent)
 
 
@@ -72,9 +78,14 @@ def cmd_status(args: argparse.Namespace) -> int:
     for name in outputs or ["(none)"]:
         print(f"  - {name}" if outputs else f"  {name}")
 
-    print("STT/TTS: removed — OpenAI Realtime next")
-    print("Agent: StubAgent | Claude (`--agent claude`, needs ANTHROPIC_API_KEY)")
-    print("Speaker: laptop | esp32 (`--speaker esp32 --esp-url http://IP`)")
+    key_set = bool((os.environ.get("OPENAI_API_KEY") or "").strip())
+    print(
+        f"Realtime: {os.environ.get('ROBOT_REALTIME_MODEL', DEFAULT_MODEL)} "
+        f"({'ready' if key_set else 'needs OPENAI_API_KEY'})"
+    )
+    print("Text agent: StubAgent | Claude (`--agent claude`)")
+    print("Speaker: laptop | esp32 (`--speaker esp32`)")
+    print("Voice loop: `robot loop` waits for ESP BOOT → one Realtime turn → close")
     print(f"LCD simulator: {ST7789_WIDTH}×{ST7789_HEIGHT} ST7789 (`robot eyes`)")
     print("ST7789 → ESP32 wiring (module SCL/SDA = SPI SCK/MOSI, not I2C):")
     for module, signal, gpio in DEFAULT_ST7789_PINS.as_table_rows():
@@ -145,18 +156,21 @@ def cmd_once(args: argparse.Namespace) -> int:
         print(f"Loaded {args.file} ({chunk.duration_sec:.2f}s @ {chunk.sample_rate} Hz)")
         result = pipeline.run_audio_turn(chunk)
         log.record(result, source="file")
-        print(result.reason or REALTIME_PENDING, flush=True)
+        if result.skipped and result.reason:
+            print(result.reason, flush=True)
     else:
-        print(f"Listening for {args.duration:g}s …")
-        try:
-            chunk = pipeline.listen_once(duration_sec=args.duration)
-        except DeviceError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            log.close()
-            return 1
-        result = pipeline.run_audio_turn(chunk)
+        if getattr(args, "wait_boot", False):
+            try:
+                pipeline.wait_for_boot()
+            except Exception as exc:  # noqa: BLE001
+                print(f"Error waiting for BOOT: {exc}", file=sys.stderr)
+                log.close()
+                return 1
+        # Connect first, then stream mic (BOOT / once voice path).
+        result = pipeline.run_voice_turn(duration_sec=args.duration)
         log.record(result, source="voice")
-        print(result.reason or REALTIME_PENDING, flush=True)
+        if result.skipped and result.reason:
+            print(result.reason, flush=True)
 
     log.close()
     return 2 if result.skipped else 0
@@ -166,29 +180,61 @@ def cmd_loop(args: argparse.Namespace) -> int:
     pipeline = build_pipeline(args)
     log = ConversationLog(getattr(args, "log_file", None) or DEFAULT_LOG_PATH)
 
-    if not args.text_loop:
-        print(REALTIME_PENDING, file=sys.stderr)
-        print("Use --text-loop for typed agent turns until Realtime lands.", file=sys.stderr)
+    if args.text_loop:
+        print("Robot text loop. Ctrl+C to quit.\n", flush=True)
+        try:
+            while True:
+                try:
+                    user = input("You> ").strip()
+                except EOFError:
+                    print()
+                    break
+                if not user:
+                    continue
+                if user.lower() in {"quit", "exit", "q"}:
+                    pipeline.speak("Goodbye!")
+                    break
+                result = pipeline.run_text_turn(user)
+                log.record(result, source="text")
+                if result.reply_text.lower().rstrip("!") == "goodbye":
+                    break
+        except KeyboardInterrupt:
+            print("\nStopped.", flush=True)
+        log.close()
+        return 0
+
+    # Default: BOOT → connect Realtime → listen → reply → close → wait again
+    if not isinstance(pipeline.speaker, Esp32Speaker) and not args.no_boot:
+        print(
+            "Voice loop expects --speaker esp32 for BOOT, "
+            "or pass --no-boot to use Enter between turns.",
+            file=sys.stderr,
+        )
         log.close()
         return 1
 
-    print("Robot text loop (no TTS). Ctrl+C to quit.\n", flush=True)
+    print(
+        "Realtime voice loop: BOOT → speak → reply → close socket. Ctrl+C to quit.\n",
+        flush=True,
+    )
     try:
         while True:
-            try:
-                user = input("You> ").strip()
-            except EOFError:
-                print()
-                break
-            if not user:
-                continue
-            if user.lower() in {"quit", "exit", "q"}:
-                pipeline.speak("Goodbye!")
-                break
-            result = pipeline.run_text_turn(user)
-            log.record(result, source="text")
-            if result.reply_text.lower().rstrip("!") == "goodbye":
-                break
+            if args.no_boot:
+                try:
+                    input("Press Enter to start a Realtime turn (Ctrl+C to quit)… ")
+                except EOFError:
+                    print()
+                    break
+            else:
+                pipeline.wait_for_boot()
+
+            # BOOT/Enter → open socket → stream mic → reply → close
+            result = pipeline.run_voice_turn(duration_sec=args.duration)
+            log.record(result, source="voice")
+            if result.skipped:
+                print(f"Skipped: {result.reason}", flush=True)
+            else:
+                print(f"Reply: {result.reply_text}", flush=True)
     except KeyboardInterrupt:
         print("\nStopped.", flush=True)
     log.close()
@@ -216,25 +262,25 @@ def _add_backend_flags(parser: argparse.ArgumentParser) -> None:
         "--agent",
         choices=("stub", "claude"),
         default=os.environ.get("ROBOT_AGENT", "stub"),
-        help="Brain backend (default: stub). Use claude with ANTHROPIC_API_KEY. Env: ROBOT_AGENT",
+        help="Text-brain backend (default: stub). Env: ROBOT_AGENT",
     )
     parser.add_argument(
         "--speaker",
         choices=("laptop", "esp32"),
         default=os.environ.get("ROBOT_SPEAKER", "esp32"),
-        help="Speaker routing for ESP price LCD / future Realtime (default: esp32)",
+        help="Speaker routing (default: esp32)",
     )
     parser.add_argument(
         "--esp-url",
         default=os.environ.get("ROBOT_ESP_URL") or os.environ.get("ROBOT_ESP_HOST"),
-        help="ESP32 host for --speaker esp32 (e.g. 192.168.0.102). Env: ROBOT_ESP_URL",
+        help="ESP32 host for --speaker esp32. Env: ROBOT_ESP_URL",
     )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="robot",
-        description="Robot host: devices + text agent (STT/TTS removed; OpenAI Realtime next)",
+        description="Robot host: OpenAI Realtime one-shot voice + text agent",
     )
     _add_backend_flags(parser)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -250,24 +296,33 @@ def build_parser() -> argparse.ArgumentParser:
             help="Append turns as JSONL (default: logs/conversation.jsonl)",
         )
 
-    p_once = sub.add_parser("once", help="Single text turn (or record audio — Realtime pending)")
+    p_once = sub.add_parser("once", help="One text or Realtime voice turn")
     _add_backend_flags(p_once)
     _add_log_flag(p_once)
-    p_once.add_argument("--duration", type=float, default=4.0, help="Mic seconds")
+    p_once.add_argument("--duration", type=float, default=5.0, help="Mic seconds")
     p_once.add_argument("--text", type=str, default=None, help="Skip mic; text → agent")
-    p_once.add_argument("--file", type=str, default=None, help="Load WAV (Realtime pending)")
+    p_once.add_argument("--file", type=str, default=None, help="Load WAV → Realtime")
+    p_once.add_argument(
+        "--wait-boot",
+        action="store_true",
+        help="Wait for ESP BOOT (/ptt) before recording",
+    )
     p_once.set_defaults(func=cmd_once)
 
-    p_loop = sub.add_parser("loop", help="Typed agent loop (use --text-loop)")
+    p_loop = sub.add_parser("loop", help="BOOT→Realtime loop (or --text-loop)")
     _add_backend_flags(p_loop)
     _add_log_flag(p_loop)
     p_loop.add_argument(
         "--text-loop",
         action="store_true",
-        help="Type text turns (required until Realtime)",
+        help="Typed text agent turns instead of Realtime",
     )
-    p_loop.add_argument("--duration", type=float, default=4.0, help="Unused until Realtime")
-    p_loop.add_argument("--auto-listen", action="store_true", help="Unused until Realtime")
+    p_loop.add_argument("--duration", type=float, default=5.0, help="Listen seconds after BOOT")
+    p_loop.add_argument(
+        "--no-boot",
+        action="store_true",
+        help="Press Enter between turns instead of ESP BOOT",
+    )
     p_loop.set_defaults(func=cmd_loop)
 
     p_record = sub.add_parser("record", help="Record the mic to a WAV file")

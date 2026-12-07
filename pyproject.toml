@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.17.0",
     "numpy>=2.5.4",
+    "openai[realtime]>=3.65.0",
     "pygame>=2.6.1",
     "sounddevice>=0.5.6",
 ]

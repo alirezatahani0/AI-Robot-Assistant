@@ -128,6 +128,99 @@ class LaptopMicrophone(Microphone):
 
         return AudioChunk(samples=samples, sample_rate=sample_rate)
 
+    def record_streaming(
+        self,
+        duration_sec: float,
+        sample_rate: int = 16_000,
+        *,
+        block_sec: float = 0.1,
+        on_block=None,
+    ) -> AudioChunk:
+        """Record once, calling ``on_block(AudioChunk)`` for each ~block_sec slice.
+
+        Used by Realtime so the WebSocket can open first, then mic audio is
+        appended while the user speaks.
+        """
+        if duration_sec <= 0:
+            raise DeviceError("Record duration must be positive.")
+
+        devices = self.list_devices()
+        if not devices:
+            raise DeviceError(
+                "No microphone found. Plug in a mic, grant OS permission "
+                "(System Settings → Privacy → Microphone on macOS)."
+            )
+
+        device_id = int(os.environ.get("ROBOT_MIC_DEVICE", "-1"))
+        if device_id < 0:
+            device_id = _default_input_device_id()
+        try:
+            info = sd.query_devices(device_id, "input")
+            native_rate = int(info.get("default_samplerate") or 44100)
+        except Exception:  # noqa: BLE001
+            native_rate = 44100
+            device_id = None  # type: ignore[assignment]
+
+        total_frames = max(1, int(duration_sec * native_rate))
+        block_frames = max(1, int(block_sec * native_rate))
+        recorded: list[np.ndarray] = []
+        peak = 0.0
+
+        try:
+            with sd.InputStream(
+                device=device_id,
+                samplerate=native_rate,
+                channels=1,
+                dtype="float32",
+                blocksize=min(1024, block_frames),
+            ) as stream:
+                print(
+                    f"Mic stream: device={device_id!r} rate={native_rate} for {duration_sec:g}s",
+                    flush=True,
+                )
+                got = 0
+                while got < total_frames:
+                    want = min(block_frames, total_frames - got)
+                    block, overflowed = stream.read(want)
+                    if overflowed:
+                        print("Mic: overflow", flush=True)
+                    samples = np.asarray(block, dtype=np.float32).reshape(-1)
+                    got += samples.size
+                    recorded.append(samples)
+                    peak = max(peak, float(np.max(np.abs(samples))) if samples.size else 0.0)
+
+                    if on_block is not None and samples.size:
+                        out = samples
+                        if native_rate != sample_rate:
+                            duration = samples.size / float(native_rate)
+                            new_n = max(1, int(round(duration * sample_rate)))
+                            x_old = np.linspace(0.0, 1.0, num=samples.size, endpoint=False)
+                            x_new = np.linspace(0.0, 1.0, num=new_n, endpoint=False)
+                            out = np.interp(x_new, x_old, samples).astype(np.float32)
+                        on_block(AudioChunk(samples=out, sample_rate=sample_rate))
+        except Exception as exc:  # noqa: BLE001
+            raise DeviceError(
+                f"Microphone streaming failed: {exc}. "
+                "Check mic permission and ROBOT_MIC_DEVICE."
+            ) from exc
+
+        if not recorded:
+            raise DeviceError("Microphone returned empty audio.")
+
+        samples = np.concatenate(recorded, axis=0).reshape(-1)
+        print(f"Mic stream: peak={peak:.4f}", flush=True)
+        if peak < 1e-4:
+            return AudioChunk(samples=np.zeros(0, dtype=np.float32), sample_rate=sample_rate)
+
+        if native_rate != sample_rate and samples.size:
+            duration = samples.size / float(native_rate)
+            new_n = max(1, int(round(duration * sample_rate)))
+            x_old = np.linspace(0.0, 1.0, num=samples.size, endpoint=False)
+            x_new = np.linspace(0.0, 1.0, num=new_n, endpoint=False)
+            samples = np.interp(x_new, x_old, samples).astype(np.float32)
+
+        return AudioChunk(samples=samples.astype(np.float32), sample_rate=sample_rate)
+
 
 class LaptopSpeaker(Speaker):
     """Laptop / desktop speakers stand-in for the future ESP32 amp/speaker."""

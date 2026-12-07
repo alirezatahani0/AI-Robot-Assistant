@@ -1,4 +1,4 @@
-"""Host audio helpers + agent turns (no STT/TTS — OpenAI Realtime next)."""
+"""Host audio helpers + text agent + OpenAI Realtime one-shot voice turns."""
 
 from __future__ import annotations
 
@@ -8,11 +8,7 @@ from robot.agent.base import Agent, AgentReply
 from robot.device.base import AudioChunk, DeviceError, Microphone, Speaker
 from robot.device.esp32 import Esp32Speaker
 from robot.price_display import split_price_tag
-
-REALTIME_PENDING = (
-    "Speech-to-text and text-to-speech were removed. "
-    "OpenAI Realtime (mic ↔ ESP audio) is next."
-)
+from robot.realtime import RealtimeError, run_oneshot_listen, run_oneshot_turn
 
 
 @dataclass
@@ -24,7 +20,7 @@ class TurnResult:
 
 
 class VoicePipeline:
-    """Mic/speaker I/O + text agent. Voice audio turns wait for Realtime."""
+    """Mic/speaker I/O + text agent + Realtime one-shot voice."""
 
     def __init__(
         self,
@@ -39,7 +35,36 @@ class VoicePipeline:
     def listen_once(self, duration_sec: float = 4.0, sample_rate: int = 16_000) -> AudioChunk:
         return self.microphone.record(duration_sec=duration_sec, sample_rate=sample_rate)
 
+    def wait_for_boot(self) -> None:
+        """Block until ESP BOOT arms /ptt (no-op for non-ESP speakers)."""
+        if isinstance(self.speaker, Esp32Speaker):
+            print(f"Waiting for BOOT on ESP {self.speaker.host} …", flush=True)
+            self.speaker.wait_push_to_talk()
+            print("BOOT pressed — starting Realtime session", flush=True)
+
+    def _finish_realtime(self, result) -> TurnResult:
+        if result.skipped:
+            return TurnResult(
+                user_text="",
+                reply_text="",
+                skipped=True,
+                reason=result.reason,
+            )
+        if not result.reply_audio.is_empty:
+            try:
+                self.speaker.play(result.reply_audio)
+            except DeviceError as exc:
+                return TurnResult(
+                    user_text=result.transcript,
+                    reply_text=result.transcript,
+                    skipped=True,
+                    reason=f"Realtime ok but speaker failed: {exc}",
+                )
+        text = result.transcript or "(audio reply)"
+        return TurnResult(user_text="", reply_text=text, skipped=False, reason=result.reason)
+
     def run_audio_turn(self, chunk: AudioChunk) -> TurnResult:
+        """Pre-recorded / ``--file`` path: connect → upload chunk → reply → close."""
         if chunk.is_empty:
             return TurnResult(
                 user_text="",
@@ -47,15 +72,22 @@ class VoicePipeline:
                 skipped=True,
                 reason="No speech detected (silence or empty audio).",
             )
-        return TurnResult(
-            user_text="",
-            reply_text="",
-            skipped=True,
-            reason=REALTIME_PENDING,
-        )
+        try:
+            result = run_oneshot_turn(chunk)
+        except RealtimeError as exc:
+            return TurnResult(user_text="", reply_text="", skipped=True, reason=str(exc))
+        return self._finish_realtime(result)
+
+    def run_voice_turn(self, duration_sec: float = 5.0) -> TurnResult:
+        """Live path: connect first, stream mic, one reply, close."""
+        try:
+            result = run_oneshot_listen(self.microphone, duration_sec=duration_sec)
+        except RealtimeError as exc:
+            return TurnResult(user_text="", reply_text="", skipped=True, reason=str(exc))
+        return self._finish_realtime(result)
 
     def run_text_turn(self, user_text: str) -> TurnResult:
-        """Agent reply only — no TTS. Price tags still push to ESP LCD when present."""
+        """Agent reply only — no Realtime. Price tags still push to ESP LCD when present."""
         reply = self.agent.reply(user_text)
         raw = (reply.text or "").strip()
         spoken, price = split_price_tag(raw)
@@ -75,8 +107,7 @@ class VoicePipeline:
         return TurnResult(user_text=user_text, reply_text=spoken)
 
     def speak(self, text: str) -> None:
-        """No TTS backend — print only until Realtime lands."""
-        print(f"(no TTS) {text}", flush=True)
+        print(f"(text) {text}", flush=True)
 
 
 def save_wav_mono(chunk: AudioChunk, path: str) -> None:
