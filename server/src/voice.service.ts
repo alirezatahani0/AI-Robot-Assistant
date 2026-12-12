@@ -3,6 +3,7 @@ import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from "@ne
 import { config } from "./config.js";
 import { EventsService } from "./events.service.js";
 import { EvesService } from "./eves/eves.service.js";
+import { InstructionLog } from "./instruction-log.js";
 import { VoiceStatus } from "./voice-status.js";
 import { startVoiceLoop, type VoiceRuntime } from "./voice.js";
 
@@ -16,6 +17,7 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
     @Inject(EventsService) private readonly events: EventsService,
     @Inject("VOICE_LOOP") private readonly enabled: boolean,
     @Inject(VoiceStatus) private readonly voiceStatus: VoiceStatus,
+    @Inject(InstructionLog) private readonly instructionLog: InstructionLog,
   ) {}
 
   status() {
@@ -28,7 +30,12 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     const store = this.eves.defaultEve().store;
-    this.runtime = startVoiceLoop(store, this.events, (voice) => this.voiceStatus.set(voice));
+    this.runtime = startVoiceLoop(
+      store,
+      this.events,
+      (voice) => this.voiceStatus.set(voice),
+      this.instructionLog,
+    );
   }
 
   onModuleDestroy() {

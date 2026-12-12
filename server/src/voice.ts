@@ -4,6 +4,7 @@ import { EspClient } from "./esp.js";
 import { MacMic } from "./mic.js";
 import type { PersonalityStore } from "./personality/store.js";
 import { compileInstructions } from "./personality/compile.js";
+import { InstructionLog } from "./instruction-log.js";
 import { runRealtimeTurn, type TurnPhase } from "./realtime.js";
 
 export type VoiceRuntime = {
@@ -15,6 +16,7 @@ export function startVoiceLoop(
   store: PersonalityStore,
   server: EventsService,
   onVoice?: (voice: string) => void,
+  instructionLog?: InstructionLog,
 ): VoiceRuntime {
   let voice = "idle";
   let stopped = false;
@@ -48,6 +50,7 @@ export function startVoiceLoop(
         console.log("BOOT pressed — opening Realtime");
         setVoice("listen");
         await safeFace(esp, "listen");
+        // runRealtimeTurn holds mic audio until session.updated, then flushes it.
         const result = await runRealtimeTurn({
           apiKey: config.openaiKey,
           model: config.model,
@@ -64,6 +67,16 @@ export function startVoiceLoop(
             },
             onInstructionsRefresh: (refresh) => {
               refreshLive = refresh;
+            },
+            onInstructionsSent: (instructions) => {
+              void instructionLog
+                ?.record("default", instructions)
+                .then((entry) => {
+                  server.broadcast({ eveId: "default", instructionLog: entry });
+                })
+                .catch((err) => {
+                  console.error(`Instruction log save failed: ${String(err)}`);
+                });
             },
           },
         });

@@ -17,6 +17,8 @@ import type { Request, Response } from "express";
 import { EventsService } from "../events.service.js";
 import type { TraitPatch } from "../personality/types.js";
 import { VoiceStatus } from "../voice-status.js";
+import { HeardLog } from "../heard-log.js";
+import { InstructionLog } from "../instruction-log.js";
 import { DEFAULT_EVE_ID } from "./registry.js";
 import { EvesService } from "./eves.service.js";
 
@@ -27,6 +29,8 @@ export class EvesController {
     @Inject(EventsService) private readonly events: EventsService,
     @Inject(VoiceStatus) private readonly voiceStatus: VoiceStatus,
     @Inject("MONGO_PING") private readonly mongoPing: () => Promise<boolean>,
+    @Inject(InstructionLog) private readonly instructionLog: InstructionLog,
+    @Inject(HeardLog) private readonly heardLog: HeardLog,
   ) {}
 
   @Get("api/health")
@@ -45,6 +49,20 @@ export class EvesController {
     const eve = this.eves.get(id);
     if (!eve) throw new NotFoundException("unknown eve");
     return { id: eve.id, name: eve.name, personality: eve.store.current() };
+  }
+
+  @Get("api/eves/:id/instructions")
+  instructions(@Param("id") id: string) {
+    const eve = this.eves.get(id);
+    if (!eve) throw new NotFoundException("unknown eve");
+    return { logs: this.instructionLog.list(id) };
+  }
+
+  @Get("api/eves/:id/heard")
+  heard(@Param("id") id: string) {
+    const eve = this.eves.get(id);
+    if (!eve) throw new NotFoundException("unknown eve");
+    return { logs: this.heardLog.list(id) };
   }
 
   @Get("api/eves/:id/personality")

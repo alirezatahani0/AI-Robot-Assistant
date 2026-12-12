@@ -5,6 +5,7 @@ import { compileInstructions } from "./personality/compile.js";
 import type { PersonalityStore } from "./personality/store.js";
 import { PERSONALITY_TOOLS, applyPersonalityTool } from "./personality/tools.js";
 import type { MacMic } from "./mic.js";
+import { flushAudioOnSessionUpdated, RealtimeMicPipe } from "./session-gate.js";
 
 export type TurnPhase = "listen" | "think" | "speak" | "idle";
 
@@ -66,6 +67,7 @@ export type RealtimeTurnResult = {
 type LiveHooks = {
   onPhase?: (phase: TurnPhase) => void;
   onInstructionsRefresh?: (refresh: (instructions: string) => void) => void;
+  onInstructionsSent?: (instructions: string) => void;
 };
 
 export async function runRealtimeTurn(options: {
@@ -89,14 +91,26 @@ export async function runRealtimeTurn(options: {
   let errorMessage: string | undefined;
   let pendingTools = 0;
   let sawAudio = false;
+  let responseFinished = false;
+  const pipe = new RealtimeMicPipe((chunk) => {
+    if (done) return;
+    send({
+      type: "input_audio_buffer.append",
+      audio: chunk.toString("base64"),
+    });
+  });
 
   rt.on("error", (err) => {
     errorMessage = err.message;
   });
 
+  // Capture immediately so BOOT speech is not lost while the socket opens.
+  options.mic.start((chunk) => pipe.push(chunk));
+
   try {
     await waitForSocketOpen(rt.socket);
   } catch (err) {
+    options.mic.stop();
     try {
       rt.close();
     } catch {
@@ -106,30 +120,36 @@ export async function runRealtimeTurn(options: {
   }
 
   const send = (event: Record<string, unknown>) => {
-    if (done || rt.socket.readyState !== SOCKET_OPEN) return;
+    if (done || rt.socket.readyState !== SOCKET_OPEN) return false;
     rt.send(event as never);
+    return true;
+  };
+
+  const sendInstructions = (instructions: string, session: Record<string, unknown> = {}) => {
+    const sent = send({
+      type: "session.update",
+      session: { type: "realtime", ...session, instructions },
+    });
+    if (sent) options.hooks?.onInstructionsSent?.(instructions);
+    return sent;
   };
 
   const refreshInstructions = (instructions: string) => {
-    send({
-      type: "session.update",
-      session: { type: "realtime", instructions },
-    });
+    sendInstructions(instructions);
   };
 
   options.hooks?.onInstructionsRefresh?.(refreshInstructions);
 
-  send({
-    type: "session.update",
-    session: {
-      type: "realtime",
-      model: options.model,
-      output_modalities: ["audio"],
-      instructions: compileInstructions(options.store.current()),
-      tools: PERSONALITY_TOOLS,
-      tool_choice: "auto",
-      audio: {
-        input: {
+  // Hold every mic chunk, including preroll, until the session accepts our format.
+  flushAudioOnSessionUpdated(rt, pipe);
+
+  sendInstructions(compileInstructions(options.store.current()), {
+    model: options.model,
+    output_modalities: ["audio"],
+    tools: PERSONALITY_TOOLS,
+    tool_choice: "auto",
+    audio: {
+      input: {
           format: { type: "audio/pcm", rate: 24000 },
           turn_detection: {
             type: "server_vad",
@@ -138,23 +158,16 @@ export async function runRealtimeTurn(options: {
             silence_duration_ms: options.silenceMs,
           },
         },
-        output: {
-          format: { type: "audio/pcm", rate: 24000 },
-          voice: options.voice,
-        },
+      output: {
+        format: { type: "audio/pcm", rate: 24000 },
+        voice: options.voice,
       },
     },
   });
 
   const started = Date.now();
   options.hooks?.onPhase?.("listen");
-  options.mic.start((chunk) => {
-    if (done) return;
-    send({
-      type: "input_audio_buffer.append",
-      audio: chunk.toString("base64"),
-    });
-  });
+  pipe.onSocketOpen();
 
   await new Promise<void>((resolve) => {
     const finish = () => {
@@ -167,6 +180,12 @@ export async function runRealtimeTurn(options: {
         // Socket may already be closed.
       }
       resolve();
+    };
+
+    const maybeFinish = () => {
+      if (!responseFinished) return;
+      clearInterval(timer);
+      finish();
     };
 
     const timer = setInterval(() => {
@@ -232,8 +251,8 @@ export async function runRealtimeTurn(options: {
             errorMessage = `Realtime response status=${status}`;
           }
         }
-        clearInterval(timer);
-        finish();
+        responseFinished = true;
+        maybeFinish();
       }
     });
 

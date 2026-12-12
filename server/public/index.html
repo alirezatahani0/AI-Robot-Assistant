@@ -4,110 +4,39 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>EVE personality</title>
-    <style>
-      :root {
-        --bg: #10140f;
-        --panel: #1a2118;
-        --ink: #e7f0dc;
-        --muted: #9aab8c;
-        --line: #31402c;
-        --accent: #c6f26d;
-        --warn: #f0c36a;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        font: 16px/1.45 "IBM Plex Sans", "Avenir Next", sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-      main {
-        max-width: 880px;
-        margin: 0 auto;
-        padding: 28px 20px 48px;
-      }
-      header {
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        align-items: end;
-        margin-bottom: 22px;
-      }
-      h1 {
-        margin: 0;
-        font-size: 32px;
-        letter-spacing: 0.04em;
-      }
-      .meta { color: var(--muted); font-size: 14px; }
-      .status {
-        border: 1px solid var(--line);
-        background: var(--panel);
-        padding: 10px 12px;
-        min-width: 180px;
-      }
-      .grid { display: grid; gap: 12px; }
-      .trait {
-        display: grid;
-        grid-template-columns: 180px 1fr 64px;
-        gap: 12px;
-        align-items: center;
-        background: var(--panel);
-        border: 1px solid var(--line);
-        padding: 12px 14px;
-      }
-      label { font-weight: 600; }
-      input[type="range"] { width: 100%; accent-color: var(--accent); }
-      input[type="number"] {
-        width: 64px;
-        background: #0d110c;
-        color: var(--ink);
-        border: 1px solid var(--line);
-        padding: 6px;
-      }
-      .actions {
-        display: flex;
-        gap: 10px;
-        margin-top: 18px;
-      }
-      button {
-        background: var(--accent);
-        color: #14200c;
-        border: 0;
-        padding: 10px 14px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      button.secondary {
-        background: transparent;
-        color: var(--ink);
-        border: 1px solid var(--line);
-      }
-      .hint { margin-top: 16px; color: var(--muted); }
-      .saved { color: var(--accent); min-height: 1.4em; }
-    </style>
+    <link rel="stylesheet" href="/dash.css" />
   </head>
   <body>
-    <main>
-      <header>
-        <div>
-          <h1>EVE</h1>
-          <div class="meta">Personality dashboard. Edits save immediately and apply to the next spoken reply.</div>
+    <div class="app">
+      <nav class="side-nav">
+        <div class="brand">EVE</div>
+        <a data-nav="/" href="/dashboards/default">Personality</a>
+        <div class="nav-section">Logs</div>
+        <a data-nav="/logs/heard" href="/dashboards/default/logs/heard">Heard text</a>
+        <a data-nav="/logs/instructions" href="/dashboards/default/logs/instructions">OpenAI instructions</a>
+      </nav>
+      <main>
+        <header>
+          <div>
+            <h1>Personality</h1>
+            <div class="meta">Edits save immediately and apply to the next spoken reply.</div>
+          </div>
+          <div class="status">
+            <div id="voiceState">voice: idle</div>
+            <div class="meta" id="updatedAt"></div>
+          </div>
+        </header>
+        <section class="grid" id="traits"></section>
+        <div class="actions">
+          <button id="saveBtn" type="button">Save now</button>
+          <button id="resetBtn" class="secondary" type="button">Reset starter EVE</button>
         </div>
-        <div class="status">
-          <div id="voiceState">voice: idle</div>
-          <div class="meta" id="updatedAt"></div>
-        </div>
-      </header>
-      <section class="grid" id="traits"></section>
-      <div class="actions">
-        <button id="saveBtn" type="button">Save now</button>
-        <button id="resetBtn" class="secondary" type="button">Reset starter EVE</button>
-      </div>
-      <p class="saved" id="saved"></p>
-      <p class="hint">Voice example: press BOOT and say “set humor to 80 percent”.</p>
-    </main>
+        <p class="saved" id="saved"></p>
+        <p class="hint">Voice example: press BOOT and say “set humor to 80 percent”.</p>
+      </main>
+    </div>
+    <script src="/nav.js"></script>
     <script>
-      const EVE_ID = (location.pathname.match(/^\/dashboards\/([^/]+)/) || [])[1] || "default";
       const TRAITS = [
         ["humor", "Humor"],
         ["directness", "Directness"],

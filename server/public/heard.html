@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Heard text</title>
+    <link rel="stylesheet" href="/dash.css" />
+  </head>
+  <body>
+    <div class="app">
+      <nav class="side-nav">
+        <div class="brand">EVE</div>
+        <a data-nav="/" href="/dashboards/default">Personality</a>
+        <div class="nav-section">Logs</div>
+        <a data-nav="/logs/heard" href="/dashboards/default/logs/heard">Heard text</a>
+        <a data-nav="/logs/instructions" href="/dashboards/default/logs/instructions">OpenAI instructions</a>
+      </nav>
+      <main>
+        <header>
+          <div>
+            <h1>Heard text</h1>
+            <div class="meta">Heard-text logging is off. The sidecar transcript is no longer saved.</div>
+          </div>
+        </header>
+        <section id="heardLogs"></section>
+      </main>
+    </div>
+    <script src="/nav.js"></script>
+    <script>
+      const logsEl = document.getElementById("heardLogs");
+      let logs = [];
+
+      function render() {
+        if (!logs.length) {
+          logsEl.innerHTML = '<div class="empty">No heard text is being recorded. The sidecar transcript is off.</div>';
+          return;
+        }
+        logsEl.innerHTML = logs.map((entry) => `
+          <article>
+            <div class="meta">${new Date(entry.at).toLocaleString()}</div>
+            <p class="heard-text"></p>
+          </article>
+        `).join("");
+        [...logsEl.querySelectorAll(".heard-text")].forEach((node, index) => {
+          node.textContent = logs[index].text;
+        });
+      }
+
+      async function refresh() {
+        const res = await fetch(`/api/eves/${EVE_ID}/heard`);
+        const body = await res.json();
+        logs = body.logs || [];
+        render();
+      }
+
+      const events = new EventSource(`/api/events?eve=${encodeURIComponent(EVE_ID)}`);
+      events.onmessage = (event) => {
+        const payload = JSON.parse(event.data);
+        if (!payload.heardLog) return;
+        logs = [payload.heardLog, ...logs.filter((entry) => entry.id !== payload.heardLog.id)].slice(0, 20);
+        render();
+      };
+
+      refresh();
+    </script>
+  </body>
+</html>

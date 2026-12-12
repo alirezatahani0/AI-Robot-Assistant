@@ -17,6 +17,32 @@ export class DashboardController {
     return readFile(join(PUBLIC_DIR, "index.html"), "utf8");
   }
 
+  @Get("dash.css")
+  @Header("content-type", "text/css; charset=utf-8")
+  css() {
+    return readFile(join(PUBLIC_DIR, "dash.css"), "utf8");
+  }
+
+  @Get("nav.js")
+  @Header("content-type", "text/javascript; charset=utf-8")
+  nav() {
+    return readFile(join(PUBLIC_DIR, "nav.js"), "utf8");
+  }
+
+  @Get(["dashboards/:id/instructions", "dashboards/:id/logs/instructions"])
+  @Header("content-type", "text/html; charset=utf-8")
+  instructions(@Param("id") id: string) {
+    if (!this.eves.get(id)) throw new NotFoundException("unknown eve");
+    return readFile(join(PUBLIC_DIR, "instructions.html"), "utf8");
+  }
+
+  @Get("dashboards/:id/logs/heard")
+  @Header("content-type", "text/html; charset=utf-8")
+  heard(@Param("id") id: string) {
+    if (!this.eves.get(id)) throw new NotFoundException("unknown eve");
+    return readFile(join(PUBLIC_DIR, "heard.html"), "utf8");
+  }
+
   @Get("dashboards/:id")
   @Header("content-type", "text/html; charset=utf-8")
   dashboard(@Param("id") id: string) {

@@ -1,4 +1,5 @@
 import { MongoClient, type Collection } from "mongodb";
+import type { HeardLogDocument, InstructionLogDocument } from "./log-repository.js";
 import type { EveDocument } from "./personality/document.js";
 
 export async function connectMongo(uri: string): Promise<MongoClient> {
@@ -19,4 +20,12 @@ export async function pingMongo(client: MongoClient): Promise<boolean> {
 
 export function eveCollection(client: MongoClient): Collection<EveDocument> {
   return client.db("eve").collection<EveDocument>("eves");
+}
+
+export function instructionLogCollection(client: MongoClient): Collection<InstructionLogDocument> {
+  return client.db("eve").collection<InstructionLogDocument>("instruction_logs");
+}
+
+export function heardLogCollection(client: MongoClient): Collection<HeardLogDocument> {
+  return client.db("eve").collection<HeardLogDocument>("heard_logs");
 }

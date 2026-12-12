@@ -23,7 +23,11 @@ brew services start mongodb-community
 # mongod --config /opt/homebrew/etc/mongod.conf --fork
 cd server && npm install && npm start
 # Dashboard: http://127.0.0.1:8787/dashboards/default
-# Compass: mongodb://127.0.0.1:27017  database eve  collection eves
+# Heard text: http://127.0.0.1:8787/dashboards/default/logs/heard
+# Instructions: http://127.0.0.1:8787/dashboards/default/logs/instructions
+# User guide: docs/user-guide.md
+# Compass: mongodb://127.0.0.1:27017  database eve
+# collections: eves, instruction_logs, heard_logs
 
 # BOOT → OpenAI Realtime one-shot → play on ESP → close socket
 uv run --env-file .env robot loop --speaker esp32

@@ -1,0 +1,165 @@
+# EVE user guide
+
+This guide explains how to talk to EVE, how to set a personality trait to an exact number, and what you should hear and see afterward.
+
+EVE is the desk robot. You speak to her after pressing **BOOT**. The server stores her personality and uses those numbers on every reply.
+
+## What you need running
+
+1. The ESP32 robot is powered and on the same Wi-Fi as the Mac.
+2. MongoDB is running on the Mac.
+3. The EVE server is running: `cd server && npm start`.
+4. The Mac microphone is available. This version listens with the Mac mic.
+
+Open the dashboard:
+
+- Personality: [http://127.0.0.1:8787/dashboards/default](http://127.0.0.1:8787/dashboards/default)
+- Heard text: [http://127.0.0.1:8787/dashboards/default/logs/heard](http://127.0.0.1:8787/dashboards/default/logs/heard)
+- Instructions sent to OpenAI: [http://127.0.0.1:8787/dashboards/default/logs/instructions](http://127.0.0.1:8787/dashboards/default/logs/instructions)
+
+The left side navigation has **Personality** and a **Logs** section. **Heard text** no longer records a sidecar transcript. Use **OpenAI instructions** to see the personality rules sent for that turn. Instruction logs are saved in MongoDB and stay available after a server restart.
+
+## How to talk to EVE
+
+1. Press **BOOT** on the ESP32.
+2. The face switches to listen.
+3. Speak toward the Mac microphone.
+4. Stop talking. EVE replies through the robot speaker.
+5. The socket closes. Press **BOOT** again for the next turn.
+
+If you press BOOT and stay silent for about 8 seconds, the turn is skipped. Press BOOT and speak again.
+
+## Set a trait to an exact value
+
+“Set to value” means: choose one personality trait and give it a number from 0 to 100.
+
+### By voice
+
+Press **BOOT**, then say a clear sentence such as:
+
+- “Set energy to 60.”
+- “Set humor to 20 percent.”
+- “Make warmth 80.”
+- “Set rudeness sensitivity to 50.”
+
+EVE hears the request, saves the new number, and should confirm the saved value out loud.
+
+You can also ask:
+
+- “What is your personality?”
+- “Reset your personality.”
+- “Raise humor by 10.”
+- “Lower energy by 15.”
+
+Raising or lowering is a change from the current number. Setting to a value replaces the current number.
+
+### On the dashboard
+
+On the personality page, each trait has:
+
+- a slider
+- a number box from 0 to 100
+
+Move the slider or type the number. The dashboard saves shortly after you stop editing. You can also press **Save now**.
+
+A successful save shows that voice will use the new values. If saving fails, the page says the traits were not stored, and the old values stay in place.
+
+**Reset starter EVE** returns every trait to the starter numbers.
+
+## What happens after you say “set energy to 60”
+
+1. BOOT opens one live voice turn.
+2. The Mac mic streams your speech to OpenAI.
+3. OpenAI recognizes the request and asks the server to set energy to 60.
+4. The server checks the trait name and the number.
+5. The number is rounded and kept between 0 and 100.
+6. The new personality is saved in MongoDB.
+7. The dashboard updates live.
+8. EVE’s speaking rules are rebuilt from the new numbers.
+9. Those updated rules are sent back for the rest of the same turn.
+10. EVE speaks the confirmation, for example that energy is now 60.
+11. Later replies follow the new energy level.
+
+The instructions page shows the exact personality text that was sent. After a successful change in a live turn, a newer entry can appear with the updated numbers.
+
+## Traits you can set
+
+| Trait | What a low number does | What a high number does |
+| --- | --- | --- |
+| Humor | Almost no jokes | Playful, still short |
+| Directness | Softer, gentler | Blunt and exact |
+| Warmth | Cool and reserved | Warm and openly kind |
+| Formality | Casual spoken language | Very formal and exact |
+| Energy | Calm and low-energy | High energy, still controlled |
+| Patience | Cuts rambling short | Very patient, never rushes |
+| Curiosity | Answers only | Asks one short question when useful |
+| Rudeness sensitivity | Ignores tone unless it blocks the task | Stops the turn if you are rude |
+
+Numbers are percents:
+
+- 0 is the weakest setting
+- 50 is a middle setting
+- 100 is the strongest setting
+
+EVE does not treat every number as a unique personality. Nearby numbers share a speaking style. Example for energy:
+
+- 0–30: calm and low-energy
+- 31–60: steady energy
+- 61–85: upbeat
+- 86–100: high energy, still controlled
+
+So “set energy to 60” saves **60** and uses the steady-energy style. “Set energy to 61” saves **61** and uses the upbeat style.
+
+## Starter values
+
+If you reset personality, EVE returns to:
+
+| Trait | Starter value |
+| --- | --- |
+| Humor | 70 |
+| Directness | 85 |
+| Warmth | 40 |
+| Formality | 55 |
+| Energy | 50 |
+| Patience | 45 |
+| Curiosity | 60 |
+| Rudeness sensitivity | 80 |
+
+Your live values can differ from these if you already saved changes. Those live values are stored in MongoDB and survive a server restart.
+
+## Names EVE understands
+
+You can say the trait name, and a few everyday aliases:
+
+- humor, funny, jokes
+- directness, strict, strictness
+- warmth, warm
+- formality, formal
+- energy
+- patience
+- curiosity
+- rudeness, rudeness sensitivity
+
+If the trait name is unknown, the change is rejected and the old values stay.
+
+## How to check that a set-to-value request worked
+
+1. Watch the dashboard. The trait slider and number should show the new value.
+2. Listen for EVE to say the saved number.
+3. Heard-text logging is off. The sidecar transcript is no longer saved.
+4. Open **Logs → OpenAI instructions** and confirm the trait line, for example `Energy is 60/100`.
+5. Optionally open MongoDB Compass: database `eve`. Collection `eves` holds personality. Collection `heard_logs` holds heard text. Collection `instruction_logs` holds OpenAI instructions.
+
+If the dashboard did not change, the request was not saved. Press BOOT and try a slower, clearer sentence: trait name, then the number.
+
+## Common problems
+
+**EVE did not hear you.** Speak toward the Mac, not only toward the robot. Raise Mac input volume if needed. Wait until the face shows listen before talking.
+
+**EVE asked you to repeat.** The audio was unclear. Press BOOT and say the trait and number again.
+
+**EVE answered, but the number did not change.** The save failed, or the trait name was not recognized. Check the dashboard message and try a known trait name.
+
+**The new style is not obvious on the next sentence.** Some neighboring values share a style. A change from 58 to 60 can keep the same energy style. Check the saved number on the dashboard.
+
+**You changed a slider during a live turn.** The live turn picks up the new speaking rules. The next spoken reply uses them.

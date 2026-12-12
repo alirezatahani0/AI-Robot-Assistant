@@ -5,6 +5,8 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 
 import { createAppModule } from "./app.module.js";
 import type { EveRegistry } from "./eves/registry.js";
+import type { HeardLog } from "./heard-log.js";
+import type { InstructionLog } from "./instruction-log.js";
 
 export type NestEveApp = {
   port: number;
@@ -17,12 +19,16 @@ export async function createNestEveApp(options: {
   host?: string;
   voiceLoop: boolean;
   mongoPing?: () => Promise<boolean>;
+  instructionLog?: InstructionLog;
+  heardLog?: HeardLog;
 }): Promise<NestEveApp> {
   const app = await NestFactory.create<NestExpressApplication>(
     createAppModule({
       registry: options.registry,
       voiceLoop: options.voiceLoop,
       mongoPing: options.mongoPing,
+      instructionLog: options.instructionLog,
+      heardLog: options.heardLog,
     }),
     { logger: ["error", "warn"], abortOnError: false },
   );
