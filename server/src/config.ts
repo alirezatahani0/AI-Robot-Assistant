@@ -24,6 +24,7 @@ export const config = {
   model: process.env.ROBOT_REALTIME_MODEL || "gpt-realtime-2.1-mini",
   voice: process.env.ROBOT_REALTIME_VOICE || "marin",
   dataDir: process.env.EVE_DATA_DIR || join(ROOT, "..", "data"),
+  mongoUri: (process.env.MONGODB_URI || "mongodb://127.0.0.1:27017").trim(),
   personalityPath:
     process.env.EVE_PERSONALITY_PATH || join(ROOT, "..", "data", "eves", "default.json"),
   espHost: espHost(),

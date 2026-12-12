@@ -1,17 +1,14 @@
-import { mkdtemp, readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { compileInstructions } from "../src/personality/compile.js";
 import { DEFAULT_PERSONALITY } from "../src/personality/defaults.js";
+import { MemoryEveRepository } from "../src/personality/repository.js";
 import { PersonalityStore } from "../src/personality/store.js";
 import { applyPersonalityTool } from "../src/personality/tools.js";
 
 describe("personality store", () => {
-  it("loads the starter EVE profile when no file exists", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "eve-"));
-    const store = new PersonalityStore(join(dir, "eve.json"));
+  it("loads the starter EVE profile when no document exists", async () => {
+    const store = new PersonalityStore("default", new MemoryEveRepository());
     const profile = await store.load();
     expect(profile.name).toBe("EVE");
     expect(profile.traits.humor).toBe(70);
@@ -20,16 +17,15 @@ describe("personality store", () => {
   });
 
   it("clamps trait edits to 0-100 and persists them", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "eve-"));
-    const path = join(dir, "eve.json");
-    const store = new PersonalityStore(path);
+    const repo = new MemoryEveRepository();
+    const store = new PersonalityStore("default", repo);
     await store.load();
     const updated = await store.updateTraits({ humor: 140, warmth: -4 });
     expect(updated.traits.humor).toBe(100);
     expect(updated.traits.warmth).toBe(0);
-    const saved = JSON.parse(await readFile(path, "utf8"));
-    expect(saved.traits.humor).toBe(100);
-    expect(saved.traits.warmth).toBe(0);
+    const saved = await repo.load("default");
+    expect(saved?.traits.humor).toBe(100);
+    expect(saved?.traits.warmth).toBe(0);
   });
 });
 
@@ -57,8 +53,7 @@ describe("instruction compiler", () => {
 
 describe("personality tools", () => {
   it("applies a voice set_trait command and returns the saved value", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "eve-"));
-    const store = new PersonalityStore(join(dir, "eve.json"));
+    const store = new PersonalityStore("default", new MemoryEveRepository());
     await store.load();
     const result = await applyPersonalityTool(store, "set_trait", {
       trait: "humor",
@@ -70,8 +65,7 @@ describe("personality tools", () => {
   });
 
   it("sets energy to 60 from a spoken set_trait command", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "eve-"));
-    const store = new PersonalityStore(join(dir, "eve.json"));
+    const store = new PersonalityStore("default", new MemoryEveRepository());
     await store.load();
     const result = await applyPersonalityTool(store, "set_trait", {
       trait: "energy",
@@ -82,9 +76,24 @@ describe("personality tools", () => {
     expect(store.current().traits.energy).toBe(60);
   });
 
+  it("returns a failed tool result when personality persist throws", async () => {
+    const repo = new MemoryEveRepository();
+    const store = new PersonalityStore("default", repo);
+    await store.load();
+    repo.save = async () => {
+      throw new Error("mongo write failed");
+    };
+    const result = await applyPersonalityTool(store, "set_trait", {
+      trait: "energy",
+      value: 60,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe("personality save failed");
+    expect(store.current().traits.energy).toBe(50);
+  });
+
   it("rejects an unknown trait", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "eve-"));
-    const store = new PersonalityStore(join(dir, "eve.json"));
+    const store = new PersonalityStore("default", new MemoryEveRepository());
     await store.load();
     const result = await applyPersonalityTool(store, "set_trait", {
       trait: "sparkle",

@@ -71,32 +71,36 @@ export async function applyPersonalityTool(
   name: string,
   args: Record<string, unknown>,
 ): Promise<ToolResult> {
-  if (name === "get_profile") {
-    return { ok: true, profile: store.current() };
-  }
+  try {
+    if (name === "get_profile") {
+      return { ok: true, profile: store.current() };
+    }
 
-  if (name === "reset_profile") {
-    return { ok: true, profile: await store.reset() };
-  }
+    if (name === "reset_profile") {
+      return { ok: true, profile: await store.reset() };
+    }
 
-  if (name === "set_trait") {
-    const trait = resolveTrait(args.trait);
-    const value = Number(args.value);
-    if (!trait) return { ok: false, error: "unknown trait", profile: store.current() };
-    if (!Number.isFinite(value)) return { ok: false, error: "value must be a number", profile: store.current() };
-    const profile = await store.updateTraits({ [trait]: value });
-    return { ok: true, profile };
-  }
+    if (name === "set_trait") {
+      const trait = resolveTrait(args.trait);
+      const value = Number(args.value);
+      if (!trait) return { ok: false, error: "unknown trait", profile: store.current() };
+      if (!Number.isFinite(value)) return { ok: false, error: "value must be a number", profile: store.current() };
+      const profile = await store.updateTraits({ [trait]: value });
+      return { ok: true, profile };
+    }
 
-  if (name === "nudge_trait") {
-    const trait = resolveTrait(args.trait);
-    const delta = Number(args.delta);
-    if (!trait) return { ok: false, error: "unknown trait", profile: store.current() };
-    if (!Number.isFinite(delta)) return { ok: false, error: "delta must be a number", profile: store.current() };
-    const current = store.current().traits[trait];
-    const profile = await store.updateTraits({ [trait]: current + delta });
-    return { ok: true, profile };
-  }
+    if (name === "nudge_trait") {
+      const trait = resolveTrait(args.trait);
+      const delta = Number(args.delta);
+      if (!trait) return { ok: false, error: "unknown trait", profile: store.current() };
+      if (!Number.isFinite(delta)) return { ok: false, error: "delta must be a number", profile: store.current() };
+      const current = store.current().traits[trait];
+      const profile = await store.updateTraits({ [trait]: current + delta });
+      return { ok: true, profile };
+    }
 
-  return { ok: false, error: `unknown tool ${name}`, profile: store.current() };
+    return { ok: false, error: `unknown tool ${name}`, profile: store.current() };
+  } catch {
+    return { ok: false, error: "personality save failed", profile: store.current() };
+  }
 }

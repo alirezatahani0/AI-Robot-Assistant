@@ -18,8 +18,12 @@ uv run robot status
 uv run robot eyes
 
 # NestJS EVE server + personality dashboard (Mac now, cloud later)
+brew services start mongodb-community
+# If Homebrew refuses the untrusted tap, start the installed server directly:
+# mongod --config /opt/homebrew/etc/mongod.conf --fork
 cd server && npm install && npm start
 # Dashboard: http://127.0.0.1:8787/dashboards/default
+# Compass: mongodb://127.0.0.1:27017  database eve  collection eves
 
 # BOOT → OpenAI Realtime one-shot → play on ESP → close socket
 uv run --env-file .env robot loop --speaker esp32

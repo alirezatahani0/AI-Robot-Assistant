@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Inject,
+  InternalServerErrorException,
   NotFoundException,
   Param,
   Post,
@@ -25,11 +26,13 @@ export class EvesController {
     @Inject(EvesService) private readonly eves: EvesService,
     @Inject(EventsService) private readonly events: EventsService,
     @Inject(VoiceStatus) private readonly voiceStatus: VoiceStatus,
+    @Inject("MONGO_PING") private readonly mongoPing: () => Promise<boolean>,
   ) {}
 
   @Get("api/health")
-  health() {
-    return { ok: true };
+  async health() {
+    const mongo = await this.mongoPing();
+    return { ok: mongo, mongo };
   }
 
   @Get("api/eves")
@@ -53,16 +56,26 @@ export class EvesController {
 
   @Put("api/eves/:id/personality")
   async update(@Param("id") id: string, @Body() body: { traits?: TraitPatch } & TraitPatch) {
-    const profile = await this.eves.updateTraits(id, body.traits ?? body);
-    if (!profile) throw new NotFoundException("unknown eve");
-    return profile;
+    try {
+      const profile = await this.eves.updateTraits(id, body.traits ?? body);
+      if (!profile) throw new NotFoundException("unknown eve");
+      return profile;
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      throw new InternalServerErrorException("personality save failed");
+    }
   }
 
   @Post("api/eves/:id/personality/reset")
   async reset(@Param("id") id: string) {
-    const profile = await this.eves.reset(id);
-    if (!profile) throw new NotFoundException("unknown eve");
-    return profile;
+    try {
+      const profile = await this.eves.reset(id);
+      if (!profile) throw new NotFoundException("unknown eve");
+      return profile;
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      throw new InternalServerErrorException("personality save failed");
+    }
   }
 
   @Get("api/status")
@@ -83,16 +96,26 @@ export class EvesController {
 
   @Put("api/personality")
   async updateDefault(@Body() body: { traits?: TraitPatch } & TraitPatch) {
-    const profile = await this.eves.updateTraits(DEFAULT_EVE_ID, body.traits ?? body);
-    if (!profile) throw new NotFoundException("unknown eve");
-    return profile;
+    try {
+      const profile = await this.eves.updateTraits(DEFAULT_EVE_ID, body.traits ?? body);
+      if (!profile) throw new NotFoundException("unknown eve");
+      return profile;
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      throw new InternalServerErrorException("personality save failed");
+    }
   }
 
   @Post("api/personality/reset")
   async resetDefault() {
-    const profile = await this.eves.reset(DEFAULT_EVE_ID);
-    if (!profile) throw new NotFoundException("unknown eve");
-    return profile;
+    try {
+      const profile = await this.eves.reset(DEFAULT_EVE_ID);
+      if (!profile) throw new NotFoundException("unknown eve");
+      return profile;
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      throw new InternalServerErrorException("personality save failed");
+    }
   }
 
   @Get("api/events")

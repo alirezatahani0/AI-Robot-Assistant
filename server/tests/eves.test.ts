@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { EveRegistry } from "../src/eves/registry.js";
 import { createNestEveApp } from "../src/nest-app.js";
+import { MemoryEveRepository } from "../src/personality/repository.js";
 
 const servers: Array<{ close: () => Promise<void> }> = [];
 
@@ -17,7 +18,7 @@ afterEach(async () => {
 
 async function start() {
   const dir = await mkdtemp(join(tmpdir(), "eve-reg-"));
-  const registry = new EveRegistry(dir);
+  const registry = new EveRegistry(new MemoryEveRepository(), dir);
   await registry.load();
   const app = await createNestEveApp({ registry, port: 0, voiceLoop: false });
   servers.push(app);
@@ -27,7 +28,7 @@ async function start() {
 describe("EVE registry", () => {
   it("creates the default EVE on first load", async () => {
     const dir = await mkdtemp(join(tmpdir(), "eve-reg-"));
-    const registry = new EveRegistry(dir);
+    const registry = new EveRegistry(new MemoryEveRepository(), dir);
     const eves = await registry.load();
     expect(eves).toHaveLength(1);
     expect(eves[0]?.id).toBe("default");

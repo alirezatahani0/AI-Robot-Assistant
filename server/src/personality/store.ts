@@ -1,7 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
-
 import { DEFAULT_PERSONALITY } from "./defaults.js";
+import type { EveRepository } from "./repository.js";
 import { TRAIT_KEYS, type PersonalityProfile, type TraitKey, type TraitPatch } from "./types.js";
 
 export type PersonalityListener = (profile: PersonalityProfile) => void;
@@ -39,7 +37,10 @@ export class PersonalityStore {
   private profile: PersonalityProfile = cloneProfile(DEFAULT_PERSONALITY);
   private readonly listeners = new Set<PersonalityListener>();
 
-  constructor(private readonly path: string) {}
+  constructor(
+    private readonly id: string,
+    private readonly repo: EveRepository,
+  ) {}
 
   current(): PersonalityProfile {
     return cloneProfile(this.profile);
@@ -51,18 +52,16 @@ export class PersonalityStore {
   }
 
   async load(): Promise<PersonalityProfile> {
-    try {
-      const raw = JSON.parse(await readFile(this.path, "utf8")) as PersonalityProfile;
-      this.profile = normalize(raw);
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code !== "ENOENT") throw err;
-      this.profile = {
-        ...cloneProfile(DEFAULT_PERSONALITY),
-        updatedAt: new Date().toISOString(),
-      };
-      await this.persist();
+    const loaded = await this.repo.load(this.id);
+    if (loaded) {
+      this.profile = normalize(loaded);
+      return this.current();
     }
+    this.profile = {
+      ...cloneProfile(DEFAULT_PERSONALITY),
+      updatedAt: new Date().toISOString(),
+    };
+    await this.persist();
     return this.current();
   }
 
@@ -73,18 +72,19 @@ export class PersonalityStore {
       if (typeof value === "number") next.traits[key] = clampTrait(value);
     }
     next.updatedAt = new Date().toISOString();
+    await this.repo.save(this.id, next);
     this.profile = next;
-    await this.persist();
     this.emit();
     return this.current();
   }
 
   async replace(profile: PersonalityProfile): Promise<PersonalityProfile> {
-    this.profile = {
+    const next = {
       ...normalize(profile),
       updatedAt: new Date().toISOString(),
     };
-    await this.persist();
+    await this.repo.save(this.id, next);
+    this.profile = next;
     this.emit();
     return this.current();
   }
@@ -97,8 +97,7 @@ export class PersonalityStore {
   }
 
   private async persist(): Promise<void> {
-    await mkdir(dirname(this.path), { recursive: true });
-    await writeFile(this.path, `${JSON.stringify(this.profile, null, 2)}\n`, "utf8");
+    await this.repo.save(this.id, this.profile);
   }
 
   private emit(): void {

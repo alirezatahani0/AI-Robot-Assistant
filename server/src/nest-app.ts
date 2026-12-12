@@ -16,11 +16,13 @@ export async function createNestEveApp(options: {
   port: number;
   host?: string;
   voiceLoop: boolean;
+  mongoPing?: () => Promise<boolean>;
 }): Promise<NestEveApp> {
   const app = await NestFactory.create<NestExpressApplication>(
     createAppModule({
       registry: options.registry,
       voiceLoop: options.voiceLoop,
+      mongoPing: options.mongoPing,
     }),
     { logger: ["error", "warn"], abortOnError: false },
   );

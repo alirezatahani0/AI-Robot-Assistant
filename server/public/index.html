@@ -172,6 +172,11 @@
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ traits: readTraits() }),
         });
+        if (!res.ok) {
+          dirty = true;
+          savedEl.textContent = "Save failed. Traits were not stored.";
+          return;
+        }
         const profile = await res.json();
         dirty = false;
         render(profile);
@@ -189,8 +194,13 @@
 
       document.getElementById("saveBtn").addEventListener("click", save);
       document.getElementById("resetBtn").addEventListener("click", async () => {
+        const res = await fetch(`/api/eves/${EVE_ID}/personality/reset`, { method: "POST" });
+        if (!res.ok) {
+          savedEl.textContent = "Reset failed. Traits were not stored.";
+          return;
+        }
         dirty = false;
-        const profile = await fetch(`/api/eves/${EVE_ID}/personality/reset`, { method: "POST" }).then((r) => r.json());
+        const profile = await res.json();
         render(profile);
         savedEl.textContent = "Reset to starter EVE.";
       });

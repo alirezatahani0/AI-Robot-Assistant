@@ -1,7 +1,11 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { DEFAULT_PERSONALITY } from "../personality/defaults.js";
+import { profileFromDoc } from "../personality/document.js";
+import type { EveRepository } from "../personality/repository.js";
 import { PersonalityStore } from "../personality/store.js";
+import type { PersonalityProfile } from "../personality/types.js";
 
 export const DEFAULT_EVE_ID = "default";
 
@@ -11,15 +15,13 @@ export type EveRecord = {
   store: PersonalityStore;
 };
 
-type EveIndexRow = {
-  id: string;
-  name: string;
-};
-
 export class EveRegistry {
   private readonly eves = new Map<string, EveRecord>();
 
-  constructor(private readonly dataDir: string) {}
+  constructor(
+    private readonly repo: EveRepository,
+    private readonly dataDir: string,
+  ) {}
 
   list(): Array<{ id: string; name: string }> {
     return [...this.eves.values()].map((eve) => ({ id: eve.id, name: eve.name }));
@@ -36,22 +38,24 @@ export class EveRegistry {
   }
 
   async load(): Promise<Array<{ id: string; name: string }>> {
-    await mkdir(this.evesDir(), { recursive: true });
-    let rows: EveIndexRow[] = [];
-    try {
-      rows = JSON.parse(await readFile(this.indexPath(), "utf8")) as EveIndexRow[];
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code !== "ENOENT") throw err;
+    this.eves.clear();
+    const existing = await this.repo.load(DEFAULT_EVE_ID);
+    if (!existing) {
+      const imported = (await this.readImport()) ?? {
+        ...DEFAULT_PERSONALITY,
+        traits: { ...DEFAULT_PERSONALITY.traits },
+        updatedAt: new Date().toISOString(),
+      };
+      await this.repo.save(DEFAULT_EVE_ID, imported);
     }
 
+    const rows = await this.repo.list();
     if (!rows.some((row) => row.id === DEFAULT_EVE_ID)) {
       rows.unshift({ id: DEFAULT_EVE_ID, name: "EVE" });
     }
 
-    this.eves.clear();
     for (const row of rows) {
-      const store = new PersonalityStore(this.personalityPath(row.id));
+      const store = new PersonalityStore(row.id, this.repo);
       const profile = await store.load();
       this.eves.set(row.id, {
         id: row.id,
@@ -59,24 +63,17 @@ export class EveRegistry {
         store,
       });
     }
-    await this.persistIndex();
     return this.list();
   }
 
-  private evesDir(): string {
-    return join(this.dataDir, "eves");
-  }
-
-  private indexPath(): string {
-    return join(this.dataDir, "eves.json");
-  }
-
-  private personalityPath(id: string): string {
-    return join(this.evesDir(), `${id}.json`);
-  }
-
-  private async persistIndex(): Promise<void> {
-    await mkdir(this.dataDir, { recursive: true });
-    await writeFile(this.indexPath(), `${JSON.stringify(this.list(), null, 2)}\n`, "utf8");
+  private async readImport(): Promise<PersonalityProfile | null> {
+    try {
+      const raw = JSON.parse(await readFile(join(this.dataDir, "eves", "default.json"), "utf8")) as PersonalityProfile;
+      return profileFromDoc({ _id: DEFAULT_EVE_ID, ...raw });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return null;
+      throw err;
+    }
   }
 }
