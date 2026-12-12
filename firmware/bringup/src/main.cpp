@@ -110,9 +110,9 @@ static constexpr long FACE_TZ_OFFSET_SEC = 3 * 3600L + 30 * 60L;
 #ifndef FACE_FAST_DAY
 #define FACE_FAST_DAY 0
 #endif
-// Phase 2 daily moods / tea face / nap — off while we focus on Realtime voice.
+// Real 24h IRST day modes (sleep/bored/happy/excited). Testday still uses FAST_DAY.
 #ifndef FACE_MOOD_CYCLE
-#define FACE_MOOD_CYCLE 0
+#define FACE_MOOD_CYCLE 1
 #endif
 #if FACE_FAST_DAY
 static constexpr uint32_t FACE_VIRTUAL_DAY_MS = 5UL * 60UL * 1000UL;
@@ -163,6 +163,8 @@ static uint32_t g_mood_check_ms = 0;
 #if FACE_FAST_DAY
 static uint32_t g_fast_day_epoch_ms = 0;
 static int g_fast_hour_logged = -1;
+#else
+static int g_irst_hour_logged = -1;
 #endif
 // Subtle gaze — pupils drift toward random nearby targets.
 static float g_look_x = 0.0f;
@@ -694,12 +696,26 @@ static FaceEmotion face_tod_emotion() {
   struct tm ti;
   localtime_r(&now_sec, &ti);
   h = ti.tm_hour;
+  if (h != g_irst_hour_logged) {
+    g_irst_hour_logged = h;
+    Serial.printf("FACE DAY: IRST %02d:%02d mode=%s\n", h, ti.tm_min,
+                  h < 6   ? "sleep"
+                  : h < 10 ? "bored"
+                  : h < 17 ? "happy"
+                  : h < 21 ? "excited"
+                           : "sleep");
+  }
 #endif
   if (h < 6) return EMO_SLEEP;     // late night
   if (h < 10) return EMO_BORED;    // morning sleepy
   if (h < 17) return EMO_HAPPY;    // daytime
   if (h < 21) return EMO_EXCITED;  // evening
   return EMO_SLEEP;                // wind-down
+}
+
+static bool face_in_conversation() {
+  return g_emotion == EMO_LISTEN || g_emotion == EMO_THINK ||
+         g_emotion == EMO_SPEAK;
 }
 
 static FaceEmotion face_desired_emotion(uint32_t now) {
@@ -731,7 +747,6 @@ static void face_begin_morph(FaceEmotion next) {
     g_blink_phase = BLINK_WAIT;
     g_blink_amount = 0.0f;
   }
-  face_sfx_emotion(next);
   Serial.printf("FACE: morph %s -> %s\n", face_emotion_name(g_emotion_from),
                 face_emotion_name(g_emotion_to));
 }
@@ -773,7 +788,6 @@ static bool face_set_state(const char* state) {
   g_emotion = next;
   g_emotion_from = g_emotion_to = next;
   g_style = face_style_for(next);
-  face_sfx_emotion(next);
   face_reset_blink();
   // Full redraw so listen→think isn't a subtle partial blit.
   draw_face(0.0f);
@@ -916,7 +930,7 @@ static void face_reset_blink() {
   if (g_emotion_since_ms == 0) g_emotion_since_ms = millis();
 }
 
-// Restart idle face (happy blink by default; moods optional via FACE_MOOD_CYCLE).
+// Restart idle face from the current 24h day mode (or happy if moods are off).
 static void face_start_idle() {
   g_emotion_morphing = false;
   g_reminder_until_ms = 0;
@@ -935,6 +949,7 @@ static void face_start_idle() {
   face_note_activity();
 #if FACE_MOOD_CYCLE
   g_emotion = face_desired_emotion(millis());
+  Serial.printf("FACE: idle day mode -> %s\n", face_emotion_name(g_emotion));
 #else
   g_emotion = EMO_HAPPY;
   Serial.println("FACE: mood cycle OFF — stay happy");
@@ -1005,41 +1020,46 @@ static void face_tick() {
   }
 
 #if FACE_MOOD_CYCLE
-  // Tea/break reminder (Phase 2 #4): chime + excited face for a few seconds.
-  if (g_reminder_until_ms != 0 && (int32_t)(now - g_reminder_until_ms) >= 0) {
-    g_reminder_until_ms = 0;
-    g_next_tea_ms = now + FACE_TEA_MS;
-    const FaceEmotion back = face_desired_emotion(now);
-    if (back != g_emotion) {
-      face_begin_morph(back);
-      draw_face_features(g_blink_amount);
-      return;
-    }
-  } else if (g_reminder_until_ms == 0 &&
-             (int32_t)(now - g_next_tea_ms) >= 0 &&
-             !g_price_showing) {
-    g_reminder_until_ms = now + FACE_TEA_HOLD_MS;
-    g_next_tea_ms = now + FACE_TEA_MS;
-    face_sfx_tea();
-    Serial.println("FACE: tea/break reminder");
-    if (g_emotion != EMO_EXCITED) {
-      face_begin_morph(EMO_EXCITED);
-      draw_face_features(g_blink_amount);
-      return;
-    }
-  }
-
-  // Daily mood + idle nap (Phase 2 #3) — poll every ~20s.
-  if ((now - g_mood_check_ms) >= FACE_MOOD_CHECK_MS) {
-    g_mood_check_ms = now;
-    // Don't override an active tea reminder face.
-    if (g_reminder_until_ms == 0 ||
-        (int32_t)(now - g_reminder_until_ms) >= 0) {
-      const FaceEmotion want = face_desired_emotion(now);
-      if (want != g_emotion) {
-        face_begin_morph(want);
+  // Conversation faces own the LCD until the host returns to idle.
+  if (!face_in_conversation()) {
+    // Tea/break reminder: chime + excited face for a few seconds.
+    if (g_reminder_until_ms != 0 && (int32_t)(now - g_reminder_until_ms) >= 0) {
+      g_reminder_until_ms = 0;
+      g_next_tea_ms = now + FACE_TEA_MS;
+      const FaceEmotion back = face_desired_emotion(now);
+      if (back != g_emotion) {
+        face_begin_morph(back);
         draw_face_features(g_blink_amount);
         return;
+      }
+    } else if (g_reminder_until_ms == 0 &&
+               (int32_t)(now - g_next_tea_ms) >= 0 &&
+               !g_price_showing) {
+      g_reminder_until_ms = now + FACE_TEA_HOLD_MS;
+      g_next_tea_ms = now + FACE_TEA_MS;
+      face_sfx_tea();
+      Serial.println("FACE: tea/break reminder");
+      if (g_emotion != EMO_EXCITED) {
+        face_begin_morph(EMO_EXCITED);
+        draw_face_features(g_blink_amount);
+        return;
+      }
+    }
+
+    // 24h day-mode shifter — poll every ~20s (400ms in FAST_DAY).
+    if ((now - g_mood_check_ms) >= FACE_MOOD_CHECK_MS) {
+      g_mood_check_ms = now;
+      if (g_reminder_until_ms == 0 ||
+          (int32_t)(now - g_reminder_until_ms) >= 0) {
+        const FaceEmotion want = face_desired_emotion(now);
+        if (want != g_emotion) {
+          Serial.printf("FACE: day shifter %s -> %s\n",
+                        face_emotion_name(g_emotion),
+                        face_emotion_name(want));
+          face_begin_morph(want);
+          draw_face_features(g_blink_amount);
+          return;
+        }
       }
     }
   }
@@ -1057,7 +1077,6 @@ static void face_tick() {
           g_blink_phase = BLINK_CLOSE;
           g_blink_phase_start_ms = now;
           g_blink_phase_dur_ms = 220 + (uint32_t)(esp_random() % 61);
-          face_sfx_blink();  // Phase 2 #2 cartoon blink tick
         }
         break;
       case BLINK_CLOSE: {

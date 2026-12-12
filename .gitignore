@@ -16,3 +16,9 @@ logs/
 firmware/**/secrets.h
 firmware/**/.pio/
 *.bak
+server/node_modules/
+server/dist/
+server/.env
+server/data/eve.json
+server/data/eves.json
+server/data/eves/

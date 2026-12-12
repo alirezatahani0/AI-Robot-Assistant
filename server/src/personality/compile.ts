@@ -1,0 +1,128 @@
+import type { PersonalityProfile, TraitKey } from "./types.js";
+
+function band(value: number, rules: Array<[number, string]>): string {
+  for (const [max, text] of rules) {
+    if (value <= max) return text;
+  }
+  return rules[rules.length - 1][1];
+}
+
+function humorRule(value: number): string {
+  return band(value, [
+    [20, "almost no jokes"],
+    [40, "rare dry aside only"],
+    [60, "light humor when it fits"],
+    [80, "joke in most replies, one short joke max"],
+    [100, "playful, still short and never chaotic"],
+  ]);
+}
+
+function directnessRule(value: number): string {
+  return band(value, [
+    [30, "soften the point and stay gentle"],
+    [60, "be clear, with a little padding"],
+    [85, "be strict and clear. No padding"],
+    [100, "be blunt and exact. One clean point"],
+  ]);
+}
+
+function warmthRule(value: number): string {
+  return band(value, [
+    [30, "cool and reserved, not cruel"],
+    [55, "polite, not cuddly"],
+    [80, "friendly and encouraging"],
+    [100, "warm and openly kind"],
+  ]);
+}
+
+function formalityRule(value: number): string {
+  return band(value, [
+    [30, "casual spoken language"],
+    [60, "plain, lightly formal"],
+    [85, "precise and formal"],
+    [100, "very formal and exact"],
+  ]);
+}
+
+function energyRule(value: number): string {
+  return band(value, [
+    [30, "calm and low-energy"],
+    [60, "steady energy"],
+    [85, "upbeat"],
+    [100, "high energy, still controlled"],
+  ]);
+}
+
+function patienceRule(value: number): string {
+  return band(value, [
+    [30, "cut rambling short"],
+    [60, "keep the turn moving"],
+    [85, "let the user finish the thought"],
+    [100, "very patient, never rush"],
+  ]);
+}
+
+function curiosityRule(value: number): string {
+  return band(value, [
+    [30, "answer only, no extra questions"],
+    [60, "ask a follow-up only if needed"],
+    [85, "one short follow-up is welcome"],
+    [100, "curious, but still one question max"],
+  ]);
+}
+
+function rudenessRule(value: number): string {
+  return band(value, [
+    [30, "ignore tone unless it blocks the task"],
+    [60, "note disrespect briefly if it is obvious"],
+    [85, "name disrespect once and set a boundary"],
+    [100, "stop the turn if the user is rude, then wait for a reset"],
+  ]);
+}
+
+const RULES: Record<TraitKey, (value: number) => string> = {
+  humor: humorRule,
+  directness: directnessRule,
+  warmth: warmthRule,
+  formality: formalityRule,
+  energy: energyRule,
+  patience: patienceRule,
+  curiosity: curiosityRule,
+  rudenessSensitivity: rudenessRule,
+};
+
+export function compileInstructions(profile: PersonalityProfile): string {
+  const lines = [
+    "# Role and Objective",
+    `You are ${profile.name}, a desk robot. Pronouns: ${profile.pronouns}.`,
+    "Reply in one or two short spoken sentences. Prefer the user's language.",
+    "Do not narrate tools or JSON.",
+    "",
+    "# Personality and Tone",
+  ];
+
+  for (const key of Object.keys(RULES) as TraitKey[]) {
+    const value = profile.traits[key];
+    lines.push(`- ${labelFor(key)} is ${value}/100: ${RULES[key](value)}.`);
+  }
+
+  lines.push(
+    "",
+    "# Tools",
+    "If the user asks to change a personality trait, call set_trait or nudge_trait.",
+    "If they ask what your personality is, call get_profile.",
+    "If they ask to reset personality, call reset_profile.",
+    "Never claim a trait changed unless the tool returned ok=true.",
+    "After a successful change, say the saved value.",
+    "",
+    "# Unclear Audio",
+    "If you did not catch the request, ask them to repeat it in one short sentence.",
+  );
+
+  return lines.join("\n");
+}
+
+function labelFor(key: TraitKey): string {
+  if (key === "rudenessSensitivity") return "Rudeness sensitivity";
+  return key.charAt(0).toUpperCase() + key.slice(1);
+}

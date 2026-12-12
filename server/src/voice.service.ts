@@ -1,0 +1,37 @@
+import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+
+import { config } from "./config.js";
+import { EventsService } from "./events.service.js";
+import { EvesService } from "./eves/eves.service.js";
+import { VoiceStatus } from "./voice-status.js";
+import { startVoiceLoop, type VoiceRuntime } from "./voice.js";
+
+@Injectable()
+export class VoiceService implements OnModuleInit, OnModuleDestroy {
+  private runtime: VoiceRuntime | null = null;
+  private voice = "idle";
+
+  constructor(
+    @Inject(EvesService) private readonly eves: EvesService,
+    @Inject(EventsService) private readonly events: EventsService,
+    @Inject("VOICE_LOOP") private readonly enabled: boolean,
+    @Inject(VoiceStatus) private readonly voiceStatus: VoiceStatus,
+  ) {}
+
+  status() {
+    return this.voiceStatus.get();
+  }
+
+  onModuleInit() {
+    if (!this.enabled) {
+      this.voiceStatus.set("idle");
+      return;
+    }
+    const store = this.eves.defaultEve().store;
+    this.runtime = startVoiceLoop(store, this.events, (voice) => this.voiceStatus.set(voice));
+  }
+
+  onModuleDestroy() {
+    this.runtime?.stop();
+  }
+}

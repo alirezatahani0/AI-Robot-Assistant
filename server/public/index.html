@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EVE personality</title>
+    <style>
+      :root {
+        --bg: #10140f;
+        --panel: #1a2118;
+        --ink: #e7f0dc;
+        --muted: #9aab8c;
+        --line: #31402c;
+        --accent: #c6f26d;
+        --warn: #f0c36a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font: 16px/1.45 "IBM Plex Sans", "Avenir Next", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      main {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 28px 20px 48px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: end;
+        margin-bottom: 22px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 32px;
+        letter-spacing: 0.04em;
+      }
+      .meta { color: var(--muted); font-size: 14px; }
+      .status {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        padding: 10px 12px;
+        min-width: 180px;
+      }
+      .grid { display: grid; gap: 12px; }
+      .trait {
+        display: grid;
+        grid-template-columns: 180px 1fr 64px;
+        gap: 12px;
+        align-items: center;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        padding: 12px 14px;
+      }
+      label { font-weight: 600; }
+      input[type="range"] { width: 100%; accent-color: var(--accent); }
+      input[type="number"] {
+        width: 64px;
+        background: #0d110c;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        padding: 6px;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+      }
+      button {
+        background: var(--accent);
+        color: #14200c;
+        border: 0;
+        padding: 10px 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .hint { margin-top: 16px; color: var(--muted); }
+      .saved { color: var(--accent); min-height: 1.4em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>EVE</h1>
+          <div class="meta">Personality dashboard. Edits save immediately and apply to the next spoken reply.</div>
+        </div>
+        <div class="status">
+          <div id="voiceState">voice: idle</div>
+          <div class="meta" id="updatedAt"></div>
+        </div>
+      </header>
+      <section class="grid" id="traits"></section>
+      <div class="actions">
+        <button id="saveBtn" type="button">Save now</button>
+        <button id="resetBtn" class="secondary" type="button">Reset starter EVE</button>
+      </div>
+      <p class="saved" id="saved"></p>
+      <p class="hint">Voice example: press BOOT and say “set humor to 80 percent”.</p>
+    </main>
+    <script>
+      const EVE_ID = (location.pathname.match(/^\/dashboards\/([^/]+)/) || [])[1] || "default";
+      const TRAITS = [
+        ["humor", "Humor"],
+        ["directness", "Directness"],
+        ["warmth", "Warmth"],
+        ["formality", "Formality"],
+        ["energy", "Energy"],
+        ["patience", "Patience"],
+        ["curiosity", "Curiosity"],
+        ["rudenessSensitivity", "Rudeness sensitivity"],
+      ];
+      const traitsEl = document.getElementById("traits");
+      const savedEl = document.getElementById("saved");
+      const voiceEl = document.getElementById("voiceState");
+      const updatedEl = document.getElementById("updatedAt");
+      let dirty = false;
+      let saveTimer = 0;
+
+      function render(profile) {
+        if (!traitsEl.childElementCount) {
+          traitsEl.innerHTML = TRAITS.map(([key, label]) => `
+            <div class="trait">
+              <label for="${key}">${label}</label>
+              <input id="${key}" data-trait="${key}" type="range" min="0" max="100" />
+              <input data-num="${key}" type="number" min="0" max="100" />
+            </div>
+          `).join("");
+          traitsEl.addEventListener("input", onEdit);
+        }
+        if (dirty) return;
+        for (const [key] of TRAITS) {
+          const value = profile.traits[key];
+          document.getElementById(key).value = value;
+          document.querySelector(`[data-num="${key}"]`).value = value;
+        }
+        updatedEl.textContent = profile.updatedAt ? new Date(profile.updatedAt).toLocaleString() : "";
+      }
+
+      function readTraits() {
+        const traits = {};
+        for (const [key] of TRAITS) {
+          traits[key] = Number(document.getElementById(key).value);
+        }
+        return traits;
+      }
+
+      function onEdit(event) {
+        const target = event.target;
+        const key = target.dataset.trait || target.dataset.num;
+        if (!key) return;
+        dirty = true;
+        const value = Math.max(0, Math.min(100, Number(target.value) || 0));
+        document.getElementById(key).value = value;
+        document.querySelector(`[data-num="${key}"]`).value = value;
+        savedEl.textContent = "Unsaved changes";
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(save, 250);
+      }
+
+      async function save() {
+        const res = await fetch(`/api/eves/${EVE_ID}/personality`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ traits: readTraits() }),
+        });
+        const profile = await res.json();
+        dirty = false;
+        render(profile);
+        savedEl.textContent = "Saved. Voice will use these values.";
+      }
+
+      async function refresh() {
+        const [personality, status] = await Promise.all([
+          fetch(`/api/eves/${EVE_ID}/personality`).then((r) => r.json()),
+          fetch("/api/status").then((r) => r.json()),
+        ]);
+        render(personality);
+        voiceEl.textContent = "voice: " + (status.voice || "idle");
+      }
+
+      document.getElementById("saveBtn").addEventListener("click", save);
+      document.getElementById("resetBtn").addEventListener("click", async () => {
+        dirty = false;
+        const profile = await fetch(`/api/eves/${EVE_ID}/personality/reset`, { method: "POST" }).then((r) => r.json());
+        render(profile);
+        savedEl.textContent = "Reset to starter EVE.";
+      });
+
+      const events = new EventSource(`/api/events?eve=${encodeURIComponent(EVE_ID)}`);
+      events.onmessage = (event) => {
+        const payload = JSON.parse(event.data);
+        if (payload.personality) render(payload.personality);
+        if (payload.voice) voiceEl.textContent = "voice: " + payload.voice;
+      };
+
+      refresh();
+    </script>
+  </body>
+</html>

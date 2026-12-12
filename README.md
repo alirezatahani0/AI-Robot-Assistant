@@ -17,6 +17,10 @@ uv run robot status
 # LCD eye demo on the Mac (no ESP32 needed)
 uv run robot eyes
 
+# NestJS EVE server + personality dashboard (Mac now, cloud later)
+cd server && npm install && npm start
+# Dashboard: http://127.0.0.1:8787/dashboards/default
+
 # BOOT → OpenAI Realtime one-shot → play on ESP → close socket
 uv run --env-file .env robot loop --speaker esp32
 
