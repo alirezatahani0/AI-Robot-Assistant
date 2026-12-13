@@ -3,7 +3,9 @@ import { OpenAIRealtimeWS } from "openai/realtime/ws";
 
 import { compileInstructions } from "./personality/compile.js";
 import type { PersonalityStore } from "./personality/store.js";
+import { applyMacCommand, MAC_TOOLS } from "./mac-command.js";
 import { PERSONALITY_TOOLS, applyPersonalityTool } from "./personality/tools.js";
+import type { ExecutorResult } from "./executor.hub.js";
 import type { MacMic } from "./mic.js";
 import { flushAudioOnSessionUpdated, RealtimeMicPipe } from "./session-gate.js";
 
@@ -79,6 +81,7 @@ export async function runRealtimeTurn(options: {
   silenceMs: number;
   maxTurnSec: number;
   noSpeechSec: number;
+  runMacCommand?: (command: string) => Promise<ExecutorResult>;
   hooks?: LiveHooks;
 }): Promise<RealtimeTurnResult> {
   const client = new OpenAI({ apiKey: options.apiKey });
@@ -146,7 +149,7 @@ export async function runRealtimeTurn(options: {
   sendInstructions(compileInstructions(options.store.current()), {
     model: options.model,
     output_modalities: ["audio"],
-    tools: PERSONALITY_TOOLS,
+    tools: [...PERSONALITY_TOOLS, ...MAC_TOOLS],
     tool_choice: "auto",
     audio: {
       input: {
@@ -294,7 +297,10 @@ export async function runRealtimeTurn(options: {
     } catch {
       args = {};
     }
-    const result = await applyPersonalityTool(options.store, name, args);
+    const result =
+      name === "run_mac_command"
+        ? await applyMacCommand(args.command, options.runMacCommand)
+        : await applyPersonalityTool(options.store, name, args);
     send({
       type: "conversation.item.create",
       item: {
@@ -303,7 +309,9 @@ export async function runRealtimeTurn(options: {
         output: JSON.stringify(result),
       },
     });
-    refreshInstructions(compileInstructions(options.store.current()));
+    if (name !== "run_mac_command") {
+      refreshInstructions(compileInstructions(options.store.current()));
+    }
     send({ type: "response.create" });
   }
 }

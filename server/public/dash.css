@@ -133,6 +133,258 @@ pre {
   margin: 8px 0 0;
   font-size: 18px;
 }
+.eve-face-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.eve-face {
+  width: 148px;
+  height: 148px;
+  flex: 0 0 auto;
+}
+.eve-face svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.eve-face-copy .face-state {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.eve-head {
+  transform-origin: 74px 78px;
+  animation: eve-idle-tilt 4.6s ease-in-out infinite;
+}
+.eve-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.eve-lid {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: eve-bounce-blink 5.4s ease-in-out infinite;
+}
+.eve-look {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eve-glance 3.8s ease-in-out infinite;
+}
+.eve-spark {
+  animation: eve-sparkle 2.4s ease-in-out infinite;
+}
+.eve-face[data-state="listen"] .eve-look {
+  animation: eve-listen-look 1.4s ease-in-out infinite;
+}
+.eve-face[data-state="speak"] .eve-lash {
+  transform: translateY(2px);
+}
+.eve-face[data-state="speak"] .eve-spark {
+  animation: eve-sparkle 1.2s ease-in-out infinite;
+}
+.eve-mouth {
+  transform-origin: 74px 108px;
+}
+.eve-sleep,
+.eve-sleep-mouth,
+.eve-yawn {
+  display: none;
+}
+.eve-yawn {
+  opacity: 0;
+}
+.eve-shut,
+.eve-shut-lash {
+  display: none;
+}
+.eve-face[data-state="wake"] .eve-awake,
+.eve-face[data-state="wake"] .eve-sleep,
+.eve-face[data-state="wake"] .eve-sleep-mouth,
+.eve-face[data-state="wake"] .eve-yawn,
+.eve-face[data-state="wake"] .eve-shut,
+.eve-face[data-state="wake"] .eve-shut-lash {
+  display: inline;
+}
+.eve-face[data-state="wake"] .eve-mouth {
+  display: none;
+}
+.eve-face[data-state="wake"] .eve-head {
+  animation: eve-sleep-breathe 3.6s ease-in-out infinite;
+}
+.eve-face[data-state="wake"] .eve-awake {
+  opacity: 0;
+  animation: eve-wake-awake-in 0.22s ease 0.16s forwards;
+}
+.eve-face[data-state="wake"] .eve-awake .eve-brow,
+.eve-face[data-state="wake"] .eve-awake .eve-blush,
+.eve-face[data-state="wake"] .eve-lash {
+  opacity: 0;
+}
+.eve-face[data-state="wake"] .eve-awake .eve-brow,
+.eve-face[data-state="wake"] .eve-awake .eve-blush {
+  animation: eve-wake-awake-in 0.35s ease 1.9s forwards;
+}
+.eve-face[data-state="wake"] .eve-lid,
+.eve-face[data-state="wake"] .eve-look,
+.eve-face[data-state="wake"] .eve-spark {
+  animation: none;
+}
+.eve-face[data-state="wake"] .eve-lid {
+  transform: scaleY(1);
+}
+.eve-face[data-state="wake"] .eve-eye-left .eve-lid {
+  animation: eve-wake-lid-open 0.7s ease-in-out 0.32s forwards;
+}
+.eve-face[data-state="wake"] .eve-eye-right .eve-lid {
+  animation: eve-wake-lid-open 0.7s ease-in-out 1.18s forwards;
+}
+.eve-face[data-state="wake"] .eve-sleep {
+  opacity: 1;
+}
+.eve-face[data-state="wake"] .eve-sleep-eye-left {
+  animation: eve-wake-sleep-out 0.7s ease-in-out 0.32s forwards;
+}
+.eve-face[data-state="wake"] .eve-sleep-eye-right {
+  animation: eve-wake-sleep-out 0.7s ease-in-out 1.18s forwards;
+}
+.eve-face[data-state="wake"] .eve-eye-left .eve-shut,
+.eve-face[data-state="wake"] .eve-eye-left .eve-shut-lash {
+  animation: eve-wake-sleep-out 0.7s ease-in-out 0.32s forwards;
+}
+.eve-face[data-state="wake"] .eve-eye-right .eve-shut,
+.eve-face[data-state="wake"] .eve-eye-right .eve-shut-lash {
+  animation: eve-wake-sleep-out 0.7s ease-in-out 1.18s forwards;
+}
+.eve-face[data-state="wake"] .eve-eye-left .eve-lash {
+  animation: eve-wake-awake-in 0.28s ease 0.74s forwards;
+}
+.eve-face[data-state="wake"] .eve-eye-right .eve-lash {
+  animation: eve-wake-awake-in 0.28s ease 1.6s forwards;
+}
+.eve-face[data-state="wake"] .eve-sleep .eve-brow,
+.eve-face[data-state="wake"] .eve-sleep ellipse {
+  animation: eve-wake-sleep-out 0.28s ease 1.9s forwards;
+}
+.eve-face[data-state="wake"] .eve-sleep-mouth {
+  animation: eve-wake-sleep-mouth-out 0.18s ease 1.96s forwards;
+}
+.eve-face[data-state="wake"] .eve-yawn {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eve-wake-yawn 0.88s ease-in-out 2.04s forwards;
+}
+.eve-face[data-state="sleep"] .eve-awake,
+.eve-face[data-state="sleep"] .eve-mouth {
+  display: none;
+}
+.eve-face[data-state="sleep"] .eve-sleep,
+.eve-face[data-state="sleep"] .eve-sleep-mouth {
+  display: inline;
+}
+.eve-face[data-state="sleep"] .eve-head {
+  animation: eve-sleep-breathe 3.6s ease-in-out infinite;
+}
+.eve-face[data-state="sleep"] .eve-lid,
+.eve-face[data-state="sleep"] .eve-look,
+.eve-face[data-state="sleep"] .eve-spark {
+  animation: none;
+}
+.eve-face[data-state="listen"] .eve-head {
+  animation: eve-listen-lean 1.8s ease-in-out infinite;
+}
+.eve-face[data-state="listen"] .eve-look {
+  animation: eve-listen-look 1.4s ease-in-out infinite;
+}
+.eve-face[data-state="speak"] .eve-head {
+  animation: eve-speak-bob 0.42s ease-in-out infinite;
+}
+.eve-face[data-state="speak"] .eve-mouth {
+  animation: eve-speak-mouth 0.36s ease-in-out infinite;
+}
+.eve-face[data-state="think"] .eve-head {
+  animation: eve-think-tilt 2.2s ease-in-out infinite;
+}
+.eve-face[data-state="think"] .eve-look {
+  animation: eve-think-look 2.2s ease-in-out infinite;
+}
+@keyframes eve-idle-tilt {
+  0%, 100% { transform: rotate(-4deg) translateY(0); }
+  40% { transform: rotate(5deg) translateY(-2px); }
+  70% { transform: rotate(-2deg) translateY(1px); }
+}
+@keyframes eve-bounce-blink {
+  0%, 86%, 100% { transform: scaleY(0.08); }
+  90% { transform: scaleY(1.08); }
+  93% { transform: scaleY(0.18); }
+  96% { transform: scaleY(1); }
+}
+@keyframes eve-glance {
+  0%, 100% { transform: translate(0, 1px); }
+  35% { transform: translate(5px, -1px); }
+  70% { transform: translate(-4px, 2px); }
+}
+@keyframes eve-listen-lean {
+  0%, 100% { transform: rotate(-7deg) translateY(1px); }
+  50% { transform: rotate(-3deg) translateY(-3px); }
+}
+@keyframes eve-listen-look {
+  0%, 100% { transform: translate(0, -2px) scale(1.08); }
+  50% { transform: translate(2px, -3px) scale(1.12); }
+}
+@keyframes eve-speak-bob {
+  0%, 100% { transform: rotate(3deg) translateY(0); }
+  50% { transform: rotate(-2deg) translateY(-4px); }
+}
+@keyframes eve-speak-mouth {
+  0%, 100% { transform: scaleY(0.7); }
+  50% { transform: scaleY(1.25); }
+}
+@keyframes eve-think-tilt {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(3deg) translateY(-2px); }
+}
+@keyframes eve-think-look {
+  0%, 100% { transform: translate(6px, -4px); }
+  50% { transform: translate(3px, -6px); }
+}
+@keyframes eve-sleep-breathe {
+  0%, 100% { transform: rotate(-2deg) translateY(1px); }
+  50% { transform: rotate(1deg) translateY(-2px); }
+}
+@keyframes eve-sparkle {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+@keyframes eve-wake-sleep-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes eve-wake-awake-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes eve-wake-lid-open {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0.08); }
+}
+@keyframes eve-wake-sleep-mouth-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes eve-wake-yawn {
+  0% { opacity: 0; transform: scaleY(0.35); }
+  35% { opacity: 1; transform: scaleY(1.55); }
+  62% { opacity: 1; transform: scaleY(1.7); }
+  100% { opacity: 0; transform: scaleY(0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eve-head, .eve-lid, .eve-look, .eve-spark, .eve-mouth, .eve-sleep, .eve-awake, .eve-yawn, .eve-sleep-mouth, .eve-sleep-eye, .eve-shut, .eve-shut-lash, .eve-lash, .eve-brow, .eve-blush { animation: none; }
+}
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; }
   .side-nav { border-right: 0; border-bottom: 1px solid var(--line); }

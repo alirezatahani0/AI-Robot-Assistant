@@ -26,6 +26,7 @@ cd server && npm install && npm start
 # Heard text: http://127.0.0.1:8787/dashboards/default/logs/heard
 # Instructions: http://127.0.0.1:8787/dashboards/default/logs/instructions
 # User guide: docs/user-guide.md
+# Mac executor commands: executor/commands.md
 # Compass: mongodb://127.0.0.1:27017  database eve
 # collections: eves, instruction_logs, heard_logs
 

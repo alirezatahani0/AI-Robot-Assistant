@@ -4,6 +4,8 @@ import type { MongoClient } from "mongodb";
 import { config } from "./config.js";
 import { DashboardController } from "./dashboard.controller.js";
 import { EventsService } from "./events.service.js";
+import { ExecutorController } from "./executor.controller.js";
+import { ExecutorHub } from "./executor.hub.js";
 import { EvesController } from "./eves/eves.controller.js";
 import { EvesService } from "./eves/eves.service.js";
 import { EveRegistry } from "./eves/registry.js";
@@ -25,9 +27,10 @@ export type AppModuleOptions = {
 
 export function createAppModule(options: AppModuleOptions) {
   @Module({
-    controllers: [EvesController, DashboardController],
+    controllers: [EvesController, DashboardController, ExecutorController],
     providers: [
       EventsService,
+      ExecutorHub,
       VoiceStatus,
       EvesService,
       VoiceService,

@@ -1,0 +1,82 @@
+# Mac executor commands
+
+The Mac helper accepts only exact commands in verb-noun form. It does not parse free-form speech. The server forwards one command line. The helper runs it and returns a short success or error.
+
+Command names are uppercase. Parameters follow the command name, separated by spaces. Text parameters keep the rest of the line.
+
+## First commands
+
+These are the first four actions for the Mac helper.
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Open Calendar | `OPEN_CALENDAR` | Opens the Calendar app. | None |
+| Open Notes | `OPEN_NOTES` | Opens the Notes app. | None |
+| Open an app | `OPEN_APP <name>` | Opens the named macOS app. | `name`: the app name, for example `Safari` or `Music` |
+| Set a reminder | `SET_REMINDER <text>` | Creates a reminder with the given text. | `text`: the reminder wording |
+
+Examples:
+
+- `OPEN_CALENDAR`
+- `OPEN_NOTES`
+- `OPEN_APP Safari`
+- `SET_REMINDER Buy tea`
+
+## Additional commands
+
+These actions are defined here and are not implemented in the helper yet.
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Open a URL | `OPEN_URL <url>` | Opens the URL in the default browser. | `url`: a full address, including `https://` |
+| Open a file or folder | `OPEN_PATH <path>` | Opens a file or folder on this Mac. | `path`: an absolute path |
+| Search the web | `SEARCH_WEB <query>` | Opens a web search for the query. | `query`: the search words |
+| Send a message | `SEND_MESSAGE <recipient> \| <text>` | Sends a message to one recipient. | `recipient`: the contact name or address. `text`: the message. A `\|` separates the two |
+| Set volume | `SET_VOLUME <level>` | Sets the Mac output volume. | `level`: a whole number from 0 to 100 |
+| Set dark mode | `SET_DARKMODE <state>` | Turns dark mode on or off. | `state`: `on` or `off` |
+| Toggle dark mode | `TOGGLE_DARKMODE` | Switches dark mode to the other state. | None |
+| Take a screenshot | `TAKE_SCREENSHOT` | Captures the screen and saves the image. | None |
+| Lock the screen | `LOCK_SCREEN` | Locks the Mac screen. | None |
+| Play media | `PLAY_MEDIA` | Starts or resumes the current media. | None |
+| Pause media | `PAUSE_MEDIA` | Pauses the current media. | None |
+| Get the time | `GET_TIME` | Returns the current local time. | None |
+| Get the weather | `GET_WEATHER` | Returns the current local weather. | None |
+| Open a website | `OPEN_SITE <name>` | Opens a known website by short name. | `name`: one of `calendar`, `mail`, `maps`, `news`, `weather` |
+
+Examples:
+
+- `OPEN_URL https://example.com`
+- `OPEN_PATH /Users/alireza/Documents`
+- `SEARCH_WEB desk robot`
+- `SEND_MESSAGE Sam \| Running late`
+- `SET_VOLUME 40`
+- `SET_DARKMODE on`
+- `TOGGLE_DARKMODE`
+- `TAKE_SCREENSHOT`
+- `LOCK_SCREEN`
+- `PLAY_MEDIA`
+- `PAUSE_MEDIA`
+- `GET_TIME`
+- `GET_WEATHER`
+- `OPEN_SITE maps`
+
+## Result
+
+Every command returns one short status:
+
+- success, with a brief detail when the command returns information, such as the time or weather
+- error, with a brief reason, such as an unknown command, a missing parameter, or a Mac action that failed
+
+An unknown command, a wrong parameter, or extra words outside this list are rejected.
+
+## Security
+
+The Mac helper and the Eve server share a token from `executor/config.json`. The helper sends that token after it connects. The server drops the connection when the token is missing or wrong. Command requests to the server also need the Eve session header.
+
+Only the four starting commands are accepted. App names may use letters, numbers, spaces, and a few simple marks. Reminder text follows the same idea. Paths, shell marks, and oversized text are rejected. URL commands are not accepted.
+
+The helper connects with WSS on the local executor port. A self-signed certificate encrypts the command and result traffic. Encryption does not replace the token check. A plain `ws://` connection is refused. A command sent before the token check is dropped.
+
+## Window
+
+Open the Mac window with `/opt/homebrew/bin/python3.14 executor/eve_executor.py`. The system Python draws a blank window on this Mac, so the launcher uses Homebrew Python with Tk 9. The window shows the server connection, the last activity time, a masked token, and the command log. Each button has a short explanation under it. Start connects to the Eve server. Stop closes that connection. Save stores the server address and token while the executor is stopped. Show token reveals the edit field. Clear log empties the window log. The shared token stays masked in the status area.

@@ -152,6 +152,35 @@ If the trait name is unknown, the change is rejected and the old values stay.
 
 If the dashboard did not change, the request was not saved. Press BOOT and try a slower, clearer sentence: trait name, then the number.
 
+## Mac actions
+
+Eve can do a desk action on the Mac when you ask. After BOOT, say the request in ordinary words, such as “Open the calendar.” Eve says she can do it and will do it, then the Mac helper runs the matching command. She confirms only after the Mac reports success. The helper accepts only the exact commands below. The command name is uppercase. Anything after the name is the parameter.
+
+The first four commands are the starting set. The later commands are listed here so the full Mac vocabulary is visible. Those later actions are documented and are not in the helper yet.
+
+| Say this command | What the Mac does |
+| --- | --- |
+| `OPEN_CALENDAR` | Opens Calendar |
+| `OPEN_NOTES` | Opens Notes |
+| `OPEN_APP <name>` | Opens the named app, for example `OPEN_APP Safari` |
+| `SET_REMINDER <text>` | Creates a reminder, for example `SET_REMINDER Buy tea` |
+| `OPEN_URL <url>` | Opens that web address in the browser |
+| `OPEN_PATH <path>` | Opens a file or folder at that path |
+| `SEARCH_WEB <query>` | Opens a web search for those words |
+| `SEND_MESSAGE <recipient> \| <text>` | Sends that message to the recipient |
+| `SET_VOLUME <level>` | Sets volume from 0 to 100 |
+| `SET_DARKMODE <state>` | Sets dark mode to `on` or `off` |
+| `TOGGLE_DARKMODE` | Switches dark mode |
+| `TAKE_SCREENSHOT` | Saves a screenshot |
+| `LOCK_SCREEN` | Locks the Mac |
+| `PLAY_MEDIA` | Plays or resumes media |
+| `PAUSE_MEDIA` | Pauses media |
+| `GET_TIME` | Returns the current time |
+| `GET_WEATHER` | Returns the current weather |
+| `OPEN_SITE <name>` | Opens a known site: `calendar`, `mail`, `maps`, `news`, or `weather` |
+
+A successful command comes back as a short success. A bad command, a missing parameter, or a failed Mac action comes back as a short error. The full syntax is also in `executor/commands.md`.
+
 ## Common problems
 
 **EVE did not hear you.** Speak toward the Mac, not only toward the robot. Raise Mac input volume if needed. Wait until the face shows listen before talking.

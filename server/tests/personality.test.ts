@@ -40,6 +40,15 @@ describe("instruction compiler", () => {
     expect(text).toMatch(/joke in most replies/i);
   });
 
+  it("speaks as Eve, a warm playful young woman", () => {
+    const text = compileInstructions(DEFAULT_PERSONALITY);
+    expect(text).toContain("about 26");
+    expect(text).toMatch(/innocent/i);
+    expect(text).toMatch(/playful/i);
+    expect(text).toMatch(/wholesome/i);
+    expect(text).toMatch(/warm/i);
+  });
+
   it("turns humor 10 into almost no jokes", () => {
     const text = compileInstructions({
       ...DEFAULT_PERSONALITY,

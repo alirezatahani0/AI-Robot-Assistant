@@ -22,3 +22,6 @@ server/.env
 server/data/eve.json
 server/data/eves.json
 server/data/eves/
+executor/certs/
+executor/.venv/
+executor/config.json

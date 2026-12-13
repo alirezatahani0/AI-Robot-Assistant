@@ -5,6 +5,7 @@ import { MacMic } from "./mic.js";
 import type { PersonalityStore } from "./personality/store.js";
 import { compileInstructions } from "./personality/compile.js";
 import { InstructionLog } from "./instruction-log.js";
+import type { ExecutorResult } from "./executor.hub.js";
 import { runRealtimeTurn, type TurnPhase } from "./realtime.js";
 
 export type VoiceRuntime = {
@@ -17,6 +18,7 @@ export function startVoiceLoop(
   server: EventsService,
   onVoice?: (voice: string) => void,
   instructionLog?: InstructionLog,
+  runMacCommand?: (command: string) => Promise<ExecutorResult>,
 ): VoiceRuntime {
   let voice = "idle";
   let stopped = false;
@@ -60,6 +62,7 @@ export function startVoiceLoop(
           silenceMs: config.silenceMs,
           maxTurnSec: config.maxTurnSec,
           noSpeechSec: config.noSpeechSec,
+          runMacCommand,
           hooks: {
             onPhase: (phase: TurnPhase) => {
               setVoice(phase);
