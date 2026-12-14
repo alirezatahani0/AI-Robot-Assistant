@@ -78,4 +78,25 @@ describe("ESP mic voice path", () => {
     expect(guide).toMatch(/Touch the pad/);
     expect(guide).not.toMatch(/Press \*\*BOOT\*\*/);
   });
+
+  it("keeps only the minimal mic driver and stream", () => {
+    const firmware = readFileSync(
+      join(ROOT, "..", "firmware/bringup/src/main.cpp"),
+      "utf8",
+    );
+    expect(firmware).not.toContain("/micclk");
+    expect(firmware).not.toContain("/micframe");
+    expect(firmware).not.toContain("/micbin");
+    expect(firmware).not.toContain("/micraw");
+    expect(firmware).not.toContain("soc/i2s_struct.h");
+    expect(firmware).toContain("PIN_MIC_BCLK = 26");
+    expect(firmware).toContain("PIN_MIC_WS = 25");
+    expect(firmware).toContain("PIN_MIC_SD = 35");
+    expect(firmware).toContain("I2S_CHANNEL_FMT_RIGHT_LEFT");
+    expect(firmware).toContain("I2S_COMM_FORMAT_STAND_I2S");
+    expect(firmware).toContain("I2S_BITS_PER_CHAN_32BIT");
+    expect(firmware).toContain("i2s_driver_install(I2S_NUM_0");
+    expect(firmware).toContain("g_mic_server");
+    expect(firmware).toContain("MIC1");
+  });
 });
