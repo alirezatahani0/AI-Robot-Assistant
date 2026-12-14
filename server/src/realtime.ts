@@ -6,7 +6,10 @@ import type { PersonalityStore } from "./personality/store.js";
 import { applyMacCommand, MAC_TOOLS } from "./mac-command.js";
 import { PERSONALITY_TOOLS, applyPersonalityTool } from "./personality/tools.js";
 import type { ExecutorResult } from "./executor.hub.js";
-import type { MacMic } from "./mic.js";
+export type MicCapture = {
+  start: (onPcm: (chunk: Buffer) => void) => void;
+  stop: () => void;
+};
 import { flushAudioOnSessionUpdated, RealtimeMicPipe } from "./session-gate.js";
 
 export type TurnPhase = "listen" | "think" | "speak" | "idle";
@@ -77,7 +80,7 @@ export async function runRealtimeTurn(options: {
   model: string;
   voice: string;
   store: PersonalityStore;
-  mic: MacMic;
+  mic: MicCapture;
   silenceMs: number;
   maxTurnSec: number;
   noSpeechSec: number;
@@ -194,7 +197,7 @@ export async function runRealtimeTurn(options: {
     const timer = setInterval(() => {
       const elapsed = (Date.now() - started) / 1000;
       if (!heardSpeech && elapsed >= options.noSpeechSec) {
-        errorMessage = "No speech detected before timeout — press BOOT and speak.";
+        errorMessage = "No speech detected before timeout — touch the pad and speak.";
         finish();
       } else if (elapsed >= options.maxTurnSec + 25) {
         errorMessage = "Timed out waiting for Realtime response";
@@ -274,7 +277,7 @@ export async function runRealtimeTurn(options: {
       audio,
       transcript: transcriptParts.join(""),
       skipped: true,
-      reason: errorMessage || "No speech detected before timeout — press BOOT and speak.",
+      reason: errorMessage || "No speech detected before timeout — touch the pad and speak.",
     };
   }
   return {

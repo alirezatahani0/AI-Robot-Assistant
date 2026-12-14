@@ -47,13 +47,13 @@ class St7789Esp32Pins:
 class Inmp441Esp32Pins:
     """INMP441 I2S mic — I2S port 0 RX. Tie L/R to GND.
 
-    Verified on hardware: SD must be GPIO 34 (GPIO 33 was silent).
+    SD is GPIO 35.
     Capture uses I2S_CHANNEL_FMT_RIGHT_LEFT at 16 kHz / 32-bit.
     """
 
     bclk: int = 26
     ws: int = 25
-    sd: int = 34
+    sd: int = 35
     # L/R → GND, VDD → 3V3, GND → GND
 
     def as_table_rows(self) -> list[tuple[str, str, str]]:

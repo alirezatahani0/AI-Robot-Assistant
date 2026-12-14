@@ -1,7 +1,7 @@
 import { config } from "./config.js";
 import type { EventsService } from "./events.service.js";
 import { EspClient } from "./esp.js";
-import { MacMic } from "./mic.js";
+import { EspMic } from "./esp-mic.js";
 import type { PersonalityStore } from "./personality/store.js";
 import { compileInstructions } from "./personality/compile.js";
 import { InstructionLog } from "./instruction-log.js";
@@ -36,7 +36,7 @@ export function startVoiceLoop(
   };
 
   const esp = new EspClient(config.espHost, config.espPlayPort, config.espGain);
-  const mic = new MacMic(config.micDevice);
+  const mic = new EspMic(config.espHost, config.espMicPort);
 
   const loop = async () => {
     if (!config.openaiKey) {
@@ -46,10 +46,10 @@ export function startVoiceLoop(
     console.log(`Voice loop: ESP ${config.espHost}  model=${config.model}`);
     while (!stopped) {
       try {
-        setVoice("waiting for BOOT");
+        setVoice("waiting for touch");
         await esp.waitForBoot();
         if (stopped) break;
-        console.log("BOOT pressed — opening Realtime");
+        console.log("Touch detected — opening Realtime");
         setVoice("listen");
         await safeFace(esp, "listen");
         // runRealtimeTurn holds mic audio until session.updated, then flushes it.

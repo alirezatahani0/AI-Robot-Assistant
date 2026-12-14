@@ -63,7 +63,7 @@ BOOT (/ptt) ──▶ open Realtime WS ──▶ stream mic audio ──▶ audi
 ## Empty / error cases
 
 - **No mic / permission denied** — grant OS mic access; or use `--file` / `record`.
-- **Silence / no speech before timeout** — turn skipped; press BOOT again.
+- **Silence / no speech before timeout** — turn skipped; touch the pad again.
 - **Missing WAV** — file-not-found from `--file`.
 - **Missing `OPENAI_API_KEY`** — Realtime turns fail with a clear message.
 
@@ -97,7 +97,7 @@ Power from USB. Keep LCD wiring as above — these GPIOs do not overlap.
 | L/R | Left channel select | **GND** |
 | WS | Word select | **25** |
 | SCK | Bit clock | **26** |
-| SD | Data out | **34** |
+| SD | Data out | **35** |
 
 ### MAX98357A (I2S amp) + speaker
 

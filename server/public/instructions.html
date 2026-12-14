@@ -19,7 +19,7 @@
         <header>
           <div>
             <h1>OpenAI instructions</h1>
-            <div class="meta">Exact session.instructions sent on each BOOT turn. Newest first.</div>
+            <div class="meta">Exact session.instructions sent on each touch turn. Newest first.</div>
           </div>
         </header>
         <section id="instructionLogs"></section>
@@ -32,7 +32,7 @@
 
       function render() {
         if (!logs.length) {
-          logsEl.innerHTML = '<div class="empty">No instructions sent yet. Press BOOT to start a turn.</div>';
+          logsEl.innerHTML = '<div class="empty">No instructions sent yet. Touch the pad to start a turn.</div>';
           return;
         }
         logsEl.innerHTML = logs.map((entry) => `

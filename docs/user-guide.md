@@ -2,14 +2,15 @@
 
 This guide explains how to talk to EVE, how to set a personality trait to an exact number, and what you should hear and see afterward.
 
-EVE is the desk robot. You speak to her after pressing **BOOT**. The server stores her personality and uses those numbers on every reply.
+EVE is the desk robot. You speak to her after touching the pad. The server stores her personality and uses those numbers on every reply.
 
 ## What you need running
 
 1. The ESP32 robot is powered and on the same Wi-Fi as the Mac.
 2. MongoDB is running on the Mac.
 3. The EVE server is running: `cd server && npm start`.
-4. The Mac microphone is available. This version listens with the Mac mic.
+4. The robot microphone is available. This version listens with the robot mic.
+5. The TTP223 pad is wired: VCC to 3V3, GND to GND, and SIG to GPIO 4.
 
 Open the dashboard:
 
@@ -21,13 +22,13 @@ The left side navigation has **Personality** and a **Logs** section. **Heard tex
 
 ## How to talk to EVE
 
-1. Press **BOOT** on the ESP32.
+1. Touch the pad on the robot.
 2. The face switches to listen.
-3. Speak toward the Mac microphone.
+3. Speak toward the robot.
 4. Stop talking. EVE replies through the robot speaker.
-5. The socket closes. Press **BOOT** again for the next turn.
+5. The socket closes. Touch the pad again for the next turn.
 
-If you press BOOT and stay silent for about 8 seconds, the turn is skipped. Press BOOT and speak again.
+If you touch the pad and stay silent for about 8 seconds, the turn is skipped. Touch the pad and speak again.
 
 ## Set a trait to an exact value
 
@@ -35,7 +36,7 @@ If you press BOOT and stay silent for about 8 seconds, the turn is skipped. Pres
 
 ### By voice
 
-Press **BOOT**, then say a clear sentence such as:
+Touch the pad, then say a clear sentence such as:
 
 - “Set energy to 60.”
 - “Set humor to 20 percent.”
@@ -68,8 +69,8 @@ A successful save shows that voice will use the new values. If saving fails, the
 
 ## What happens after you say “set energy to 60”
 
-1. BOOT opens one live voice turn.
-2. The Mac mic streams your speech to OpenAI.
+1. The touch pad opens one live voice turn.
+2. The robot mic streams your speech to OpenAI.
 3. OpenAI recognizes the request and asks the server to set energy to 60.
 4. The server checks the trait name and the number.
 5. The number is rounded and kept between 0 and 100.
@@ -150,11 +151,11 @@ If the trait name is unknown, the change is rejected and the old values stay.
 4. Open **Logs → OpenAI instructions** and confirm the trait line, for example `Energy is 60/100`.
 5. Optionally open MongoDB Compass: database `eve`. Collection `eves` holds personality. Collection `heard_logs` holds heard text. Collection `instruction_logs` holds OpenAI instructions.
 
-If the dashboard did not change, the request was not saved. Press BOOT and try a slower, clearer sentence: trait name, then the number.
+If the dashboard did not change, the request was not saved. Touch the pad and try a slower, clearer sentence: trait name, then the number.
 
 ## Mac actions
 
-Eve can do a desk action on the Mac when you ask. After BOOT, say the request in ordinary words, such as “Open the calendar.” Eve says she can do it and will do it, then the Mac helper runs the matching command. She confirms only after the Mac reports success. The helper accepts only the exact commands below. The command name is uppercase. Anything after the name is the parameter.
+Eve can do a desk action on the Mac when you ask. After you touch the pad, say the request in ordinary words, such as “Open the calendar.” Eve says she can do it and will do it, then the Mac helper runs the matching command. She confirms only after the Mac reports success. The helper accepts only the exact commands below. The command name is uppercase. Anything after the name is the parameter.
 
 The first four commands are the starting set. The later commands are listed here so the full Mac vocabulary is visible. Those later actions are documented and are not in the helper yet.
 
@@ -183,9 +184,9 @@ A successful command comes back as a short success. A bad command, a missing par
 
 ## Common problems
 
-**EVE did not hear you.** Speak toward the Mac, not only toward the robot. Raise Mac input volume if needed. Wait until the face shows listen before talking.
+**EVE did not hear you.** Speak toward the robot. Wait until the face shows listen before talking.
 
-**EVE asked you to repeat.** The audio was unclear. Press BOOT and say the trait and number again.
+**EVE asked you to repeat.** The audio was unclear. Touch the pad and say the trait and number again.
 
 **EVE answered, but the number did not change.** The save failed, or the trait name was not recognized. Check the dashboard message and try a known trait name.
 

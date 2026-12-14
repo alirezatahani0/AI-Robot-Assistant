@@ -7,6 +7,9 @@
 #include <string.h>
 #include <time.h>
 #include <driver/i2s.h>
+#include <soc/i2s_struct.h>
+#include <soc/gpio_sig_map.h>
+#include <soc/gpio_struct.h>
 #include <esp_system.h>
 #include <esp_heap_caps.h>
 #include <esp_wifi.h>
@@ -31,10 +34,10 @@ static constexpr int PIN_DC = 2;
 static constexpr int PIN_RST = 17;
 static constexpr int PIN_BL = 32;
 
-// INMP441: BCLK 26, WS 25, SD 34, L/R → GND
+// INMP441: BCLK 26, WS 25, SD 35, L/R → GND
 static constexpr int PIN_MIC_BCLK = 26;
 static constexpr int PIN_MIC_WS = 25;
-static constexpr int PIN_MIC_SD = 34;
+static constexpr int PIN_MIC_SD = 35;
 
 // MAX98357A
 static constexpr int PIN_SPK_BCLK = 27;
@@ -42,9 +45,13 @@ static constexpr int PIN_SPK_LRC = 14;
 static constexpr int PIN_SPK_DIN = 22;
 static constexpr int PIN_SPK_SD = 13;
 
+// TTP223 touch pad: VCC 3V3, GND, SIG → GPIO 4. Default module is active HIGH.
+static constexpr int PIN_TOUCH = 4;
+
 static constexpr int W = 280;
 static constexpr int H = 240;
 static constexpr int SAMPLE_RATE = 16000;
+static constexpr int MIC_SAMPLE_RATE = 16000;
 static constexpr int MIC_BLOCK = 256;
 static constexpr int ECHO_MS = 3000;
 
@@ -70,6 +77,7 @@ static constexpr float FACE_LOOK_MAX_Y = 4.0f;
 Adafruit_ST7789 tft = Adafruit_ST7789(&SPI, PIN_CS, PIN_DC, PIN_RST);
 static WebServer g_http(80);
 static WiFiServer g_play_server(8080);  // host TTS push: PLAY + len + int16 PCM
+static WiFiServer g_mic_server(8081);  // host listen pull: MIC1 + rate + int16 PCM
 static bool g_mic_ok = false;
 static bool g_spk_ok = false;
 static int16_t* g_pcm = nullptr;
@@ -80,7 +88,7 @@ static bool g_wav_ready = false;
 static constexpr uint32_t PLAY_MAX_BYTES = (uint32_t)SAMPLE_RATE * 2 * 30;  // 30s
 static constexpr int PLAY_CHUNK_SAMPLES = 1024;  // 64 ms @ 16 kHz
 static int16_t g_play_chunk[PLAY_CHUNK_SAMPLES];
-// Host polls GET /ptt — BOOT press arms one laptop-mic listen turn.
+// Host polls GET /ptt — a TTP223 touch arms one robot-mic listen turn.
 static volatile bool g_ptt_pending = false;
 static uint32_t g_speak_until_ms = 0;
 // Host GET /price?t=Bitcoin&v=$42922 — keep on LCD ~10s, then idle face.
@@ -323,6 +331,50 @@ static void play_server_poll() {
   draw_idle_or_price();
 }
 
+static inline int16_t mic_word_to_i16(int32_t raw);
+
+static void mic_server_poll() {
+  if (!g_mic_ok) return;
+  WiFiClient client = g_mic_server.available();
+  if (!client) return;
+
+  client.setNoDelay(true);
+  uint8_t header[8];
+  memcpy(header, "MIC1", 4);
+  header[4] = (uint8_t)(MIC_SAMPLE_RATE & 0xff);
+  header[5] = (uint8_t)((MIC_SAMPLE_RATE >> 8) & 0xff);
+  header[6] = (uint8_t)((MIC_SAMPLE_RATE >> 16) & 0xff);
+  header[7] = (uint8_t)((MIC_SAMPLE_RATE >> 24) & 0xff);
+  client.write(header, sizeof(header));
+
+  const uint32_t started = millis();
+  int16_t out[MIC_BLOCK];
+
+  while (client.connected() && millis() - started < 25000) {
+    int32_t block[MIC_BLOCK];
+    size_t bytes_read = 0;
+    if (i2s_read(I2S_NUM_0, block, sizeof(block), &bytes_read, 40 / portTICK_PERIOD_MS) != ESP_OK) {
+      continue;
+    }
+    int n = (int)(bytes_read / sizeof(int32_t));
+    if (n <= 0) continue;
+
+    int produced = 0;
+    // Stereo frame: the even word is the left slot.
+    for (int i = 0; i + 1 < n && produced < MIC_BLOCK; i += 2) {
+      out[produced++] = mic_word_to_i16(block[i]);
+    }
+    if (produced > 0) {
+      size_t wrote = client.write((const uint8_t*)out, (size_t)produced * sizeof(int16_t));
+      if (wrote == 0) break;
+    }
+    // Keep HTTP alive so the listen face can update while the mic is streaming.
+    g_http.handleClient();
+    ArduinoOTA.handle();
+  }
+  client.stop();
+}
+
 static void wifi_ota_begin() {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(OTA_HOSTNAME);
@@ -363,18 +415,18 @@ static inline int16_t sat_i16(int32_t s) {
   return (int16_t)s;
 }
 
-// INMP441: 24-bit left-justified in 32-bit word.
-// One >>8 aligns to 24-bit; do NOT shift another 8 (that was crushing speech to ~0).
+// Live INMP441 slot is the even stereo word. Top 16 bits carry the sample.
 static inline int16_t mic_word_to_i16(int32_t raw) {
-  return sat_i16(raw >> 8);
+  return sat_i16(raw >> 16);
 }
 
 static bool mic_begin() {
   // Exact bring-up that made the level meter track speech (e4fc674).
   i2s_config_t cfg = {};
   cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
-  cfg.sample_rate = SAMPLE_RATE;
+  cfg.sample_rate = MIC_SAMPLE_RATE;
   cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
+  cfg.bits_per_chan = I2S_BITS_PER_CHAN_32BIT;
   cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
   cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
   cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
@@ -403,7 +455,7 @@ static bool mic_begin() {
     size_t got = 0;
     i2s_read(I2S_NUM_0, discard, sizeof(discard), &got, 50 / portTICK_PERIOD_MS);
   }
-  Serial.printf("MIC: restored e4fc674 STEREO SD=%d\n", PIN_MIC_SD);
+  Serial.printf("MIC: stereo 32-bit SD=%d rate=%d\n", PIN_MIC_SD, MIC_SAMPLE_RATE);
   return true;
 }
 
@@ -565,7 +617,7 @@ static void draw_price(const char* title, const char* value) {
   const GFXfont* value_fonts[] = {&FreeSansBold24pt7b, &FreeSansBold18pt7b, &FreeSansBold12pt7b};
   center_gfx(v, pick_fitting_font(v, value_fonts, 3), 168, COL_PRICE_VALUE);
 
-  center_gfx("BOOT = next", &FreeSans9pt7b, H - 18, COL_PRICE_MUTED);
+  center_gfx("TOUCH = next", &FreeSans9pt7b, H - 18, COL_PRICE_MUTED);
   tft.setFont(nullptr);
 }
 
@@ -1234,7 +1286,7 @@ static bool alloc_pcm_buffer() {
 
 static void send_wav() {
   if (!g_pcm || g_pcm_count <= 0) {
-    g_http.send(404, "text/plain", "no recording — press BOOT first");
+    g_http.send(404, "text/plain", "no recording — touch the pad first");
     return;
   }
   const uint32_t data_bytes = (uint32_t)g_pcm_count * sizeof(int16_t);
@@ -1289,7 +1341,7 @@ static void http_begin() {
       html += "<p><a href='/rec.wav'>Download WAV</a></p>";
       html += "<audio controls src='/rec.wav'></audio>";
     } else {
-      html += "<p>Press BOOT, speak, then refresh.</p>";
+      html += "<p>Touch the pad, speak, then refresh.</p>";
     }
     html += "<p>curl -o rec.wav http://" + ip + "/rec.wav</p></body></html>";
     g_http.send(200, "text/html", html);
@@ -1327,6 +1379,242 @@ static void http_begin() {
     draw_price(g_price_title, g_price_value);
     g_http.send(200, "text/plain", "OK");
   });
+  g_http.on("/micclk", HTTP_GET, []() {
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[PIN_MIC_BCLK]);
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[PIN_MIC_WS]);
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[PIN_MIC_SD]);
+    int last_b = digitalRead(PIN_MIC_BCLK);
+    int last_w = digitalRead(PIN_MIC_WS);
+    int last_d = digitalRead(PIN_MIC_SD);
+    uint32_t bclk_edges = 0, ws_edges = 0, sd_edges = 0, loops = 0;
+    const uint32_t t0 = micros();
+    while (micros() - t0 < 4000) {
+      const int b = digitalRead(PIN_MIC_BCLK);
+      const int w = digitalRead(PIN_MIC_WS);
+      const int d = digitalRead(PIN_MIC_SD);
+      if (b != last_b) bclk_edges++;
+      if (w != last_w) ws_edges++;
+      if (d != last_d) sd_edges++;
+      last_b = b;
+      last_w = w;
+      last_d = d;
+      loops++;
+    }
+    char line[160];
+    snprintf(line, sizeof(line), "loops=%lu bclk_edges=%lu ws_edges=%lu sd_edges=%lu\n",
+             (unsigned long)loops, (unsigned long)bclk_edges,
+             (unsigned long)ws_edges, (unsigned long)sd_edges);
+    g_http.send(200, "text/plain", line);
+  });
+  g_http.on("/micframe", HTTP_GET, []() {
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[PIN_MIC_BCLK]);
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[PIN_MIC_WS]);
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[PIN_MIC_SD]);
+
+    const uint32_t bmask = 1u << PIN_MIC_BCLK;
+    const uint32_t wmask = 1u << PIN_MIC_WS;
+    const bool sd_high_bank = PIN_MIC_SD >= 32;
+    const uint32_t dmask = 1u << (sd_high_bank ? (PIN_MIC_SD - 32) : PIN_MIC_SD);
+
+    uint32_t slots = 0;
+    uint32_t loops = 0;
+    uint32_t slot_edges_min = 0xffffffffu;
+    uint32_t slot_edges_max = 0;
+    uint32_t slot_rise_min = 0xffffffffu;
+    uint32_t slot_rise_max = 0;
+    uint32_t sd_edges_low = 0;
+    uint32_t sd_edges_high = 0;
+    uint32_t sd_high_low = 0;
+    uint32_t sd_high_high = 0;
+    uint32_t samples_low = 0;
+    uint32_t samples_high = 0;
+    char left_bits[40];
+    char right_bits[40];
+    int left_n = 0;
+    int right_n = 0;
+    bool captured = false;
+
+    int last_b = (GPIO.in & bmask) ? 1 : 0;
+    int last_w = (GPIO.in & wmask) ? 1 : 0;
+    int last_d = ((sd_high_bank ? GPIO.in1.val : GPIO.in) & dmask) ? 1 : 0;
+    uint32_t slot_edges = 0;
+    uint32_t slot_rise = 0;
+    const uint32_t t0 = micros();
+    while (slots < 80 && loops < 400000) {
+      if ((loops & 63u) == 0 && micros() - t0 > 4000) break;
+      const uint32_t in0 = GPIO.in;
+      const uint32_t in1 = GPIO.in1.val;
+      const int b = (in0 & bmask) ? 1 : 0;
+      const int w = (in0 & wmask) ? 1 : 0;
+      const int d = ((sd_high_bank ? in1 : in0) & dmask) ? 1 : 0;
+      loops++;
+
+      if (b != last_b) {
+        slot_edges++;
+        if (b == 1) {
+          slot_rise++;
+          if (w == 0) {
+            samples_low++;
+            if (d) sd_high_low++;
+            if (slots > 0 && !captured && left_n < 32) left_bits[left_n++] = d ? '1' : '0';
+          } else {
+            samples_high++;
+            if (d) sd_high_high++;
+            if (slots > 0 && !captured && right_n < 32) right_bits[right_n++] = d ? '1' : '0';
+          }
+        }
+      }
+      if (d != last_d) {
+        if (w == 0) sd_edges_low++;
+        else sd_edges_high++;
+      }
+      if (w != last_w) {
+        if (slots > 0) {
+          if (slot_edges < slot_edges_min) slot_edges_min = slot_edges;
+          if (slot_edges > slot_edges_max) slot_edges_max = slot_edges;
+          if (slot_rise < slot_rise_min) slot_rise_min = slot_rise;
+          if (slot_rise > slot_rise_max) slot_rise_max = slot_rise;
+        }
+        slots++;
+        slot_edges = 0;
+        slot_rise = 0;
+        if (!captured && (left_n < 24 || right_n < 24)) {
+          left_n = 0;
+          right_n = 0;
+        } else if (left_n >= 24 && right_n >= 24) {
+          captured = true;
+        }
+      }
+      last_b = b;
+      last_w = w;
+      last_d = d;
+    }
+    left_bits[left_n] = 0;
+    right_bits[right_n] = 0;
+    if (slot_edges_min == 0xffffffffu) slot_edges_min = 0;
+    if (slot_rise_min == 0xffffffffu) slot_rise_min = 0;
+
+    const uint32_t elapsed = micros() - t0;
+    const uint32_t clkm = I2S0.clkm_conf.clkm_div_num;
+    const uint32_t bck = I2S0.sample_rate_conf.rx_bck_div_num;
+    const uint32_t bits = I2S0.sample_rate_conf.rx_bits_mod;
+    char line[420];
+    snprintf(line, sizeof(line),
+             "slots=%lu loops=%lu us=%lu slot_edges=%lu..%lu slot_rise=%lu..%lu "
+             "sd_edges_low=%lu sd_edges_high=%lu sd_high_low=%lu/%lu sd_high_high=%lu/%lu "
+             "rx_mono=%lu rx_msb_shift=%lu rx_chan_mod=%lu bits=%lu bck_div=%lu clkm=%lu "
+             "left=%s right=%s\n",
+             (unsigned long)slots, (unsigned long)loops, (unsigned long)elapsed,
+             (unsigned long)slot_edges_min, (unsigned long)slot_edges_max,
+             (unsigned long)slot_rise_min, (unsigned long)slot_rise_max,
+             (unsigned long)sd_edges_low, (unsigned long)sd_edges_high,
+             (unsigned long)sd_high_low, (unsigned long)samples_low,
+             (unsigned long)sd_high_high, (unsigned long)samples_high,
+             (unsigned long)I2S0.conf.rx_mono, (unsigned long)I2S0.conf.rx_msb_shift,
+             (unsigned long)I2S0.conf_chan.rx_chan_mod, (unsigned long)bits,
+             (unsigned long)bck, (unsigned long)clkm,
+             left_bits, right_bits);
+    g_http.send(200, "text/plain", line);
+  });
+  g_http.on("/micbin", HTTP_GET, []() {
+    if (!g_mic_ok) {
+      g_http.send(503, "text/plain", "mic off");
+      return;
+    }
+    const int want_words = 4000;
+    static int32_t raw_words[4000];
+    int got_words = 0;
+    const uint32_t t0 = millis();
+    while (got_words < want_words && millis() - t0 < 500) {
+      int32_t block[MIC_BLOCK];
+      size_t bytes_read = 0;
+      if (i2s_read(I2S_NUM_0, block, sizeof(block), &bytes_read, 40 / portTICK_PERIOD_MS) != ESP_OK) {
+        continue;
+      }
+      int n = (int)(bytes_read / sizeof(int32_t));
+      if (got_words + n > want_words) n = want_words - got_words;
+      memcpy(raw_words + got_words, block, (size_t)n * sizeof(int32_t));
+      got_words += n;
+    }
+    WiFiClient client = g_http.client();
+    const uint32_t nbytes = (uint32_t)got_words * sizeof(int32_t);
+    client.printf(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+        "Content-Length: %u\r\nConnection: close\r\n\r\n",
+        (unsigned)nbytes);
+    client.write((const uint8_t*)raw_words, nbytes);
+  });
+  g_http.on("/micraw", HTTP_GET, []() {
+    if (!g_mic_ok) {
+      g_http.send(503, "text/plain", "mic off");
+      return;
+    }
+    int even_n = 0, odd_n = 0, even_zero = 0, odd_zero = 0;
+    int even_raw = 0, odd_raw = 0;
+    int even16 = 0, odd16 = 0, even14 = 0, odd14 = 0, even11 = 0, odd11 = 0, even8 = 0, odd8 = 0;
+    int even16_clip = 0, odd16_clip = 0;
+    uint32_t sample[4] = {0, 0, 0, 0};
+    bool next_even = true;
+    const uint32_t t0 = millis();
+    while (millis() - t0 < 300) {
+      int32_t block[MIC_BLOCK];
+      size_t bytes_read = 0;
+      if (i2s_read(I2S_NUM_0, block, sizeof(block), &bytes_read, 40 / portTICK_PERIOD_MS) != ESP_OK) {
+        continue;
+      }
+      const int n = (int)(bytes_read / sizeof(int32_t));
+      for (int i = 0; i < n; ++i) {
+        const int32_t raw = block[i];
+        const int mag = raw < 0 ? -raw : raw;
+        const int a16 = abs((int)(int16_t)(raw >> 16));
+        const int a14 = abs((int)sat_i16(raw >> 14));
+        const int a11 = abs((int)sat_i16(raw >> 11));
+        const int a8 = abs((int)sat_i16(raw >> 8));
+        if (next_even) {
+          if (even_n < 4) sample[even_n] = (uint32_t)raw;
+          even_n++;
+          if (raw == 0) even_zero++;
+          if (mag > even_raw) even_raw = mag;
+          if (a16 > even16) even16 = a16;
+          if (a14 > even14) even14 = a14;
+          if (a11 > even11) even11 = a11;
+          if (a8 > even8) even8 = a8;
+          if (a16 >= 32000) even16_clip++;
+        } else {
+          odd_n++;
+          if (raw == 0) odd_zero++;
+          if (mag > odd_raw) odd_raw = mag;
+          if (a16 > odd16) odd16 = a16;
+          if (a14 > odd14) odd14 = a14;
+          if (a11 > odd11) odd11 = a11;
+          if (a8 > odd8) odd8 = a8;
+          if (a16 >= 32000) odd16_clip++;
+        }
+        next_even = !next_even;
+      }
+    }
+    char line[360];
+    snprintf(line, sizeof(line),
+             "even_n=%d odd_n=%d even_zero=%d odd_zero=%d even_raw=%d odd_raw=%d even16=%d odd16=%d even14=%d odd14=%d even11=%d odd11=%d even8=%d odd8=%d even16_clip=%d odd16_clip=%d raw=%08lx,%08lx,%08lx,%08lx\n",
+             even_n, odd_n, even_zero, odd_zero, even_raw, odd_raw,
+             even16, odd16, even14, odd14, even11, odd11, even8, odd8,
+             even16_clip, odd16_clip,
+             (unsigned long)sample[0], (unsigned long)sample[1],
+             (unsigned long)sample[2], (unsigned long)sample[3]);
+    g_http.send(200, "text/plain", line);
+  });
+  g_http.on("/facestat", HTTP_GET, []() {
+    char line[220];
+    snprintf(line, sizeof(line),
+             "reset=%d heap=%u fs=%d size=%u crc=%08lx shown=%d draws=%lu fails=%lu test=%d uptime=%lu\n",
+             (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap(),
+             g_face_fs_ok ? 1 : 0,
+             g_face_fs_ok ? (unsigned)g_face_file.size() : 0,
+             (unsigned long)face_pack_crc(), g_face_shown,
+             (unsigned long)g_face_draws, (unsigned long)g_face_fails,
+             g_face_test ? 1 : 0, (unsigned long)millis());
+    g_http.send(200, "text/plain", line);
+  });
   // Host: GET /face?state=listen|think|speak|idle
   g_http.on("/face", HTTP_GET, []() {
     String state = g_http.arg("state");
@@ -1350,16 +1638,9 @@ static bool record_pcm() {
   g_pcm_count = 0;
   int peak = 0;
   const uint32_t t0 = millis();
-  int32_t odd_hold = 0;
-  bool have_odd = false;
-
-  // Like the working meter: for each stereo pair, keep the louder word.
-  auto take_pair = [&](int32_t a, int32_t b) {
-    int32_t a24 = a >> 8;
-    int32_t b24 = b >> 8;
-    int32_t aa = a24 < 0 ? -a24 : a24;
-    int32_t bb = b24 < 0 ? -b24 : b24;
-    int16_t s = mic_word_to_i16(aa >= bb ? a : b);
+  // Stereo frame: the even word is the left slot.
+  auto take_sample = [&](int32_t raw) {
+    int16_t s = mic_word_to_i16(raw);
     g_pcm[g_pcm_count++] = s;
     int ap = s < 0 ? -s : s;
     if (ap > peak) peak = ap;
@@ -1374,18 +1655,8 @@ static bool record_pcm() {
     int n = (int)(bytes_read / sizeof(int32_t));
     if (n <= 0) continue;
 
-    int idx = 0;
-    if (have_odd) {
-      take_pair(odd_hold, block[0]);
-      idx = 1;
-      have_odd = false;
-    }
-    for (; idx + 1 < n && g_pcm_count < g_pcm_cap; idx += 2) {
-      take_pair(block[idx], block[idx + 1]);
-    }
-    if (idx < n) {
-      odd_hold = block[idx];
-      have_odd = true;
+    for (int idx = 0; idx + 1 < n && g_pcm_count < g_pcm_cap; idx += 2) {
+      take_sample(block[idx]);
     }
   }
 
@@ -1407,11 +1678,11 @@ static void play_pcm() {
 void setup() {
   Serial.begin(115200);
   delay(400);
-  Serial.println("\nBOOT: restored mic path + echo/wav");
+  Serial.println("\nTOUCH: restored mic path + echo/wav");
 
   pinMode(PIN_BL, OUTPUT);
   digitalWrite(PIN_BL, HIGH);
-  pinMode(0, INPUT_PULLUP);
+  pinMode(PIN_TOUCH, INPUT_PULLDOWN);
 
   // LCD first so Wi‑Fi status can be shown while connecting.
   SPI.begin(PIN_SCK, -1, PIN_MOSI, PIN_CS);
@@ -1425,12 +1696,14 @@ void setup() {
   if (WiFi.status() == WL_CONNECTED) {
     http_begin();
     g_play_server.begin();
+    g_mic_server.begin();
     Serial.printf("PLAY: tcp://%s:8080\n", WiFi.localIP().toString().c_str());
+    Serial.printf("MIC: tcp://%s:8081\n", WiFi.localIP().toString().c_str());
   } else {
     draw_status("WIFI?");
   }
 
-  // Echo PCM buffer unused while BOOT uses laptop mic; keep helper linked.
+  // Echo PCM buffer unused while touch streams the robot mic; keep helper linked.
   (void)alloc_pcm_buffer;
   Serial.printf("PLAY: stream chunks %d samples free=%u\n",
                 PLAY_CHUNK_SAMPLES, (unsigned)ESP.getFreeHeap());
@@ -1462,26 +1735,38 @@ void loop() {
   ArduinoOTA.handle();
   g_http.handleClient();
   play_server_poll();
+  mic_server_poll();
   face_tick();
 
   static uint32_t last_btn = 0;
   static uint32_t down_at = 0;
+  static uint32_t idle_since = 0;
+  static bool touch_ready = false;
 
-  // BOOT → push-to-talk: host polls /ptt, records laptop mic, agent, plays here.
-  const bool down = digitalRead(0) == LOW;
-  if (down && down_at == 0) down_at = millis();
-  if (!down && down_at != 0) {
+  // Touch → push-to-talk: host polls /ptt, streams the robot mic, then plays here.
+  // Wait until GPIO 4 has stayed idle so a boot-time HIGH cannot arm a turn.
+  const bool down = digitalRead(PIN_TOUCH) == HIGH;
+  if (!touch_ready) {
+    if (down) {
+      idle_since = 0;
+    } else if (idle_since == 0) {
+      idle_since = millis();
+    } else if (millis() - idle_since >= 300) {
+      touch_ready = true;
+    }
+  } else if (down && down_at == 0) {
+    down_at = millis();
+  } else if (!down && down_at != 0) {
     const uint32_t held = millis() - down_at;
     down_at = 0;
-    if (millis() - last_btn < 400) return;
-    last_btn = millis();
-    (void)held;
-
-    g_ptt_pending = true;
-    // No SPEAK text screen — attentive listening face until host drives think/speak/idle.
-    face_set_state("listen");
-    if (g_spk_ok) {
-      speaker_beep(1400.0f, 90);
+    if (held >= 30 && millis() - last_btn >= 400) {
+      last_btn = millis();
+      g_ptt_pending = true;
+      // No SPEAK text screen — attentive listening face until host drives think/speak/idle.
+      face_set_state("listen");
+      if (g_spk_ok) {
+        speaker_beep(1400.0f, 90);
+      }
     }
   }
 
