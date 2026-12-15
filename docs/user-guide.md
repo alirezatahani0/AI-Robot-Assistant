@@ -25,7 +25,7 @@ The left side navigation has **Personality** and a **Logs** section. **Heard tex
 1. Touch the pad on the robot.
 2. The face switches to listen.
 3. Speak toward the robot.
-4. Stop talking. EVE replies through the robot speaker.
+4. Stop talking. EVE replies through the robot speaker in the same language you used.
 5. The socket closes. Touch the pad again for the next turn.
 
 If you touch the pad and stay silent for about 8 seconds, the turn is skipped. Touch the pad and speak again.

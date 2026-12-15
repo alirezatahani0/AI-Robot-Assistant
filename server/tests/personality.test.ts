@@ -49,6 +49,13 @@ describe("instruction compiler", () => {
     expect(text).toMatch(/warm/i);
   });
 
+  it("requires replies in the same language the user spoke", () => {
+    const text = compileInstructions(DEFAULT_PERSONALITY);
+    expect(text).toMatch(/same language the user just spoke/i);
+    expect(text).toMatch(/Persian \(Farsi\)/i);
+    expect(text).toMatch(/Do not switch to English unless they spoke English/i);
+  });
+
   it("turns humor 10 into almost no jokes", () => {
     const text = compileInstructions({
       ...DEFAULT_PERSONALITY,
