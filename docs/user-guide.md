@@ -157,7 +157,9 @@ If the dashboard did not change, the request was not saved. Touch the pad and tr
 
 Eve can do a desk action on the Mac when you ask. After you touch the pad, say the request in ordinary words, such as “Open the calendar.” Eve says she can do it and will do it, then the Mac helper runs the matching command. She confirms only after the Mac reports success. The helper accepts only the exact commands below. The command name is uppercase. Anything after the name is the parameter.
 
-The first four commands are the starting set. The later commands are listed here so the full Mac vocabulary is visible. Those later actions are documented and are not in the helper yet.
+The starting commands below are in the helper now. The later commands are listed so the full Mac vocabulary is visible. Those later actions are documented and are not in the helper yet.
+
+For calendar events, Eve asks for the day or time when it is not clear. If you do not say how early to remind you, she uses a 30-minute alert.
 
 | Say this command | What the Mac does |
 | --- | --- |
@@ -165,6 +167,7 @@ The first four commands are the starting set. The later commands are listed here
 | `OPEN_NOTES` | Opens Notes |
 | `OPEN_APP <name>` | Opens the named app, for example `OPEN_APP Safari` |
 | `SET_REMINDER <text>` | Creates a reminder, for example `SET_REMINDER Buy tea` |
+| `SET_CALENDAR_EVENT <title> \| <start> \| <end> \| <alert_minutes>` | Creates a Calendar event with an alert, for example `SET_CALENDAR_EVENT Lunch with Sam \| 2026-12-16T12:00:00 \| 2026-12-16T13:00:00 \| 30` |
 | `OPEN_URL <url>` | Opens that web address in the browser |
 | `OPEN_PATH <path>` | Opens a file or folder at that path |
 | `SEARCH_WEB <query>` | Opens a web search for those words |

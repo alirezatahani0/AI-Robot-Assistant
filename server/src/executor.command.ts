@@ -1,9 +1,26 @@
 const APP_NAME = /^[A-Za-z0-9][A-Za-z0-9 .,'+-]{0,63}$/;
 const REMINDER = /^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$/;
+const EVENT_TITLE = /^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$/;
+const EVENT_WHEN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 const MAX_COMMAND = 240;
 
 function unsafe(value: string): boolean {
   return ["..", "/", "\\", "://", "\n", "\r"].some((mark) => value.includes(mark));
+}
+
+function parseCalendarEvent(text: string): string | null {
+  if (!text.startsWith("SET_CALENDAR_EVENT ")) return null;
+  const body = text.slice("SET_CALENDAR_EVENT ".length).trim();
+  const parts = body.split(" | ").map((part) => part.trim());
+  if (parts.length !== 4) return null;
+  const [title, start, end, alertRaw] = parts;
+  if (!title || !EVENT_TITLE.test(title) || unsafe(title)) return null;
+  if (!EVENT_WHEN.test(start) || !EVENT_WHEN.test(end)) return null;
+  if (start >= end) return null;
+  if (!/^\d{1,4}$/.test(alertRaw)) return null;
+  const alertMinutes = Number(alertRaw);
+  if (!Number.isInteger(alertMinutes) || alertMinutes < 0 || alertMinutes > 1440) return null;
+  return `SET_CALENDAR_EVENT ${title} | ${start} | ${end} | ${alertMinutes}`;
 }
 
 export function validateExecutorCommand(line: unknown): string | null {
@@ -22,5 +39,7 @@ export function validateExecutorCommand(line: unknown): string | null {
     if (!reminder || unsafe(reminder) || !REMINDER.test(reminder)) return null;
     return `SET_REMINDER ${reminder}`;
   }
+  const calendarEvent = parseCalendarEvent(text);
+  if (calendarEvent) return calendarEvent;
   return null;
 }

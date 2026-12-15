@@ -30,6 +30,52 @@ class ParseCommandTests(unittest.TestCase):
             with self.assertRaises(CommandError):
                 parse_command(line)
 
+    def test_set_calendar_event_keeps_the_fields(self):
+        line = (
+            "SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | "
+            "2026-12-16T13:00:00 | 30"
+        )
+        self.assertEqual(
+            parse_command(line),
+            (
+                "SET_CALENDAR_EVENT",
+                "Lunch with Sam | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30",
+            ),
+        )
+
+    def test_set_calendar_event_rejects_bad_fields(self):
+        bad = [
+            "SET_CALENDAR_EVENT Lunch | Sam | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30",
+            "SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T13:00:00 | 2026-12-16T12:00:00 | 30",
+            "SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | 2026-12-16T12:00:00 | 30",
+            "SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 1441",
+        ]
+        for line in bad:
+            with self.subTest(line=line):
+                with self.assertRaises(CommandError):
+                    parse_command(line)
+
+    def test_set_calendar_event_uses_osascript_argv(self):
+        from unittest.mock import Mock
+
+        from commands import execute_command
+
+        run = Mock(return_value=Mock(returncode=0, stdout="", stderr=""))
+        line = (
+            "SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | "
+            "2026-12-16T13:00:00 | 30"
+        )
+        result = execute_command(line, run=run)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "calendar event saved")
+        args = run.call_args.args[0]
+        self.assertEqual(args[0], "osascript")
+        self.assertIn("--", args)
+        self.assertEqual(
+            args[args.index("--") + 1 :],
+            ["Lunch with Sam", "2026-12-16T12:00:00", "2026-12-16T13:00:00", "30"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

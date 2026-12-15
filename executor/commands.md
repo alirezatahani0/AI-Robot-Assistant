@@ -6,7 +6,7 @@ Command names are uppercase. Parameters follow the command name, separated by sp
 
 ## First commands
 
-These are the first four actions for the Mac helper.
+These are the first actions for the Mac helper.
 
 | Command | Syntax | What it does | Parameters |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ These are the first four actions for the Mac helper.
 | Open Notes | `OPEN_NOTES` | Opens the Notes app. | None |
 | Open an app | `OPEN_APP <name>` | Opens the named macOS app. | `name`: the app name, for example `Safari` or `Music` |
 | Set a reminder | `SET_REMINDER <text>` | Creates a reminder with the given text. | `text`: the reminder wording |
+| Set a calendar event | `SET_CALENDAR_EVENT <title> \| <start> \| <end> \| <alert_minutes>` | Creates a Calendar event with an alert and opens Calendar. | `title`: event name. `start` and `end`: local `YYYY-MM-DDTHH:MM:SS`. `alert_minutes`: whole number from 0 to 1440 |
 
 Examples:
 
@@ -21,6 +22,7 @@ Examples:
 - `OPEN_NOTES`
 - `OPEN_APP Safari`
 - `SET_REMINDER Buy tea`
+- `SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30`
 
 ## Additional commands
 
@@ -73,7 +75,7 @@ An unknown command, a wrong parameter, or extra words outside this list are reje
 
 The Mac helper and the Eve server share a token from `executor/config.json`. The helper sends that token after it connects. The server drops the connection when the token is missing or wrong. Command requests to the server also need the Eve session header.
 
-Only the four starting commands are accepted. App names may use letters, numbers, spaces, and a few simple marks. Reminder text follows the same idea. Paths, shell marks, and oversized text are rejected. URL commands are not accepted.
+Only the starting commands are accepted. App names may use letters, numbers, spaces, and a few simple marks. Reminder text and calendar event titles follow the same idea. Paths, shell marks, and oversized text are rejected. URL commands are not accepted.
 
 The helper connects with WSS on the local executor port. A self-signed certificate encrypts the command and result traffic. Encryption does not replace the token check. A plain `ws://` connection is refused. A command sent before the token check is dropped.
 

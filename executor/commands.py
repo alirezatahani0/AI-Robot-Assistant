@@ -8,7 +8,45 @@ from datetime import datetime, timezone
 
 APP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'+-]{0,63}$")
 REMINDER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$")
+EVENT_TITLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$")
+EVENT_WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
 MAX_COMMAND = 240
+
+CALENDAR_EVENT_SCRIPT = """
+on run argv
+  set eventTitle to item 1 of argv
+  set startIso to item 2 of argv
+  set endIso to item 3 of argv
+  set alertMinutes to (item 4 of argv) as integer
+  set startDate to my dateFromIso(startIso)
+  set endDate to my dateFromIso(endIso)
+  tell application "Calendar"
+    tell calendar 1
+      set theEvent to make new event with properties {summary:eventTitle, start date:startDate, end date:endDate}
+      make new display alarm at end of display alarms of theEvent with properties {trigger interval:(-alertMinutes)}
+    end tell
+    activate
+  end tell
+end run
+
+on dateFromIso(isoText)
+  set y to (text 1 thru 4 of isoText) as integer
+  set mo to (text 6 thru 7 of isoText) as integer
+  set d to (text 9 thru 10 of isoText) as integer
+  set h to (text 12 thru 13 of isoText) as integer
+  set mi to (text 15 thru 16 of isoText) as integer
+  set s to (text 18 thru 19 of isoText) as integer
+  set stamp to current date
+  set day of stamp to 1
+  set year of stamp to y
+  set month of stamp to mo
+  set day of stamp to d
+  set hours of stamp to h
+  set minutes of stamp to mi
+  set seconds of stamp to s
+  return stamp
+end dateFromIso
+"""
 
 
 class CommandError(ValueError):
@@ -18,6 +56,28 @@ class CommandError(ValueError):
 def _reject_unsafe(value: str, label: str) -> None:
     if any(mark in value for mark in ("..", "/", "\\", "://", "\n", "\r")):
         raise CommandError(f"{label} has unexpected content")
+
+
+def _parse_calendar_event_payload(body: str) -> str:
+    parts = [part.strip() for part in body.split(" | ")]
+    if len(parts) != 4:
+        raise CommandError("SET_CALENDAR_EVENT needs title, start, end, and alert minutes")
+    title, start, end, alert_raw = parts
+    if not title:
+        raise CommandError("SET_CALENDAR_EVENT needs a title")
+    _reject_unsafe(title, "event title")
+    if not EVENT_TITLE.fullmatch(title):
+        raise CommandError("event title is not allowed")
+    if not EVENT_WHEN.fullmatch(start) or not EVENT_WHEN.fullmatch(end):
+        raise CommandError("event times must be YYYY-MM-DDTHH:MM:SS")
+    if start >= end:
+        raise CommandError("event end must be after start")
+    if not re.fullmatch(r"\d{1,4}", alert_raw):
+        raise CommandError("alert minutes is not allowed")
+    alert_minutes = int(alert_raw)
+    if alert_minutes < 0 or alert_minutes > 1440:
+        raise CommandError("alert minutes is not allowed")
+    return f"{title} | {start} | {end} | {alert_minutes}"
 
 
 def parse_command(line: str) -> tuple[str, str | None]:
@@ -44,6 +104,11 @@ def parse_command(line: str) -> tuple[str, str | None]:
         if not REMINDER.fullmatch(reminder):
             raise CommandError("reminder text is not allowed")
         return "SET_REMINDER", reminder
+    if text.startswith("SET_CALENDAR_EVENT "):
+        body = text[len("SET_CALENDAR_EVENT ") :].strip()
+        if not body:
+            raise CommandError("SET_CALENDAR_EVENT needs title, start, end, and alert minutes")
+        return "SET_CALENDAR_EVENT", _parse_calendar_event_payload(body)
     raise CommandError("unknown command")
 
 
@@ -83,6 +148,18 @@ def execute_command(line: str, run=subprocess.run) -> dict:
             {"ok": True, "status": f"opened {arg}"}
             if result.returncode == 0
             else {"ok": False, "status": f"could not open {arg}"}
+        )
+    elif verb == "SET_CALENDAR_EVENT":
+        title, start, end, alert_minutes = [part.strip() for part in (arg or "").split(" | ")]
+        result = run(
+            ["osascript", "-e", CALENDAR_EVENT_SCRIPT, "--", title, start, end, alert_minutes],
+            capture_output=True,
+            text=True,
+        )
+        outcome = (
+            {"ok": True, "status": "calendar event saved"}
+            if result.returncode == 0
+            else {"ok": False, "status": "calendar event was not saved"}
         )
     else:
         script = (
