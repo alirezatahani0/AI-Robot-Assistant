@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 
 from registry import ACTIONS, CommandError, fail
 import act_calendar  # noqa: F401  (each of these registers its commands)
+import act_comms  # noqa: F401
 import act_media  # noqa: F401
 import act_notes  # noqa: F401
 import act_reminders  # noqa: F401

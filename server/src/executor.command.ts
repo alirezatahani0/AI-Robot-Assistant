@@ -73,3 +73,8 @@ export function commandTimeoutMs(line: string): number {
   const name = line.split(" ", 1)[0];
   return (Object.hasOwn(ACTIONS, name) ? ACTIONS[name].timeoutMs : undefined) ?? 8000;
 }
+
+export function commandNeedsConfirm(line: string): boolean {
+  const name = line.split(" ", 1)[0];
+  return Object.hasOwn(ACTIONS, name) && ACTIONS[name].needsConfirm === true;
+}

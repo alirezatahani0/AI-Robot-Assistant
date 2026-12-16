@@ -100,6 +100,19 @@ Brightness is not included. macOS has no built-in way to set it from a script.
 
 Media control covers the Music app only. Spotify is not included.
 
+## Contacts, messages, mail, and calls
+
+`SEND_MESSAGE` and `START_CALL` reach other people. The server refuses them unless Eve passes `confirmed: true`, and Eve is told to set that only after the user says yes out loud to the exact action.
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Find a contact | `FIND_CONTACT <name>` | Returns up to 5 matching contacts with a phone number or email. | Part of a name |
+| Send a message | `SEND_MESSAGE <recipient> \| <text>` | Sends an iMessage. Needs a spoken yes. | `recipient`: a contact name, phone number, or email. `text`: plain words |
+| Count unread mail | `COUNT_UNREAD_MAIL` | Returns the unread count in the Mail inbox. | None |
+| Read the latest mail | `LIST_MAIL` | Returns sender and subject for the 5 newest inbox messages. | None |
+| Draft an email | `DRAFT_MAIL <email> \| <subject> \| <text>` | Opens a draft in Mail. It is never sent. | An email address, subject, and plain text |
+| Start a call | `START_CALL <phone or email>` | Opens FaceTime to that address. Needs a spoken yes. FaceTime may still ask you to press Call. | A phone number (digits, optional `+`) or email |
+
 ## Additional commands
 
 These actions are defined here and are not implemented in the helper yet.

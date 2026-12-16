@@ -302,7 +302,7 @@ export async function runRealtimeTurn(options: {
     }
     const result =
       name === "run_mac_command"
-        ? await applyMacCommand(args.command, options.runMacCommand)
+        ? await applyMacCommand(args.command, options.runMacCommand, args.confirmed === true)
         : await applyPersonalityTool(options.store, name, args);
     send({
       type: "conversation.item.create",

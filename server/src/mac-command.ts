@@ -1,4 +1,4 @@
-import { validateExecutorCommand } from "./executor.command.js";
+import { commandNeedsConfirm, validateExecutorCommand } from "./executor.command.js";
 import { MAC_SYNTAX } from "./mac-help.js";
 import type { ExecutorResult } from "./executor.hub.js";
 
@@ -11,6 +11,11 @@ export const MAC_TOOLS = [
     parameters: {
       type: "object",
       properties: {
+        confirmed: {
+          type: "boolean",
+          description:
+            "Set true only after the user said yes out loud to the exact action. Required for SEND_MESSAGE and START_CALL.",
+        },
         command: {
           type: "string",
           description:
@@ -25,9 +30,16 @@ export const MAC_TOOLS = [
 export async function applyMacCommand(
   command: unknown,
   run?: (command: string) => Promise<ExecutorResult>,
+  confirmed = false,
 ): Promise<ExecutorResult> {
   const valid = validateExecutorCommand(command);
   if (!valid) return { ok: false, status: "command rejected" };
+  if (commandNeedsConfirm(valid) && !confirmed) {
+    return {
+      ok: false,
+      status: "not done yet: read the action back to the user, wait for a spoken yes, then call again with confirmed true",
+    };
+  }
   if (!run) return { ok: false, status: "Mac executor is not connected" };
   return run(valid);
 }

@@ -125,4 +125,57 @@ describe("Mac voice commands", () => {
       expect(validateExecutorCommand(line)).toBeNull();
     }
   });
+
+  describe("spoken confirmation", () => {
+    const sent: string[] = [];
+    const run = async (command: string) => {
+      sent.push(command);
+      return { ok: true, status: "message sent to Sam" };
+    };
+
+    it("will not send a message until the user has said yes", async () => {
+      sent.length = 0;
+      const result = await applyMacCommand("SEND_MESSAGE Sam | Running late", run);
+      expect(result.ok).toBe(false);
+      expect(result.status).toMatch(/confirm|yes/i);
+      expect(sent).toEqual([]);
+    });
+
+    it("sends once confirmed", async () => {
+      sent.length = 0;
+      const result = await applyMacCommand("SEND_MESSAGE Sam | Running late", run, true);
+      expect(result.ok).toBe(true);
+      expect(sent).toEqual(["SEND_MESSAGE Sam | Running late"]);
+    });
+
+    it("also guards calls", async () => {
+      sent.length = 0;
+      expect((await applyMacCommand("START_CALL +4915112345678", run)).ok).toBe(false);
+      expect((await applyMacCommand("START_CALL +4915112345678", run, true)).ok).toBe(true);
+    });
+
+    it("does not ask for confirmation on harmless reads", async () => {
+      sent.length = 0;
+      expect((await applyMacCommand("GET_BATTERY", run)).ok).toBe(true);
+      expect(sent).toEqual(["GET_BATTERY"]);
+    });
+
+    it("still rejects bad commands even when confirmed", async () => {
+      sent.length = 0;
+      const result = await applyMacCommand("SEND_MESSAGE Sam; id | hi", run, true);
+      expect(result.ok).toBe(false);
+      expect(sent).toEqual([]);
+    });
+
+    it("exposes a confirmed flag on the tool", () => {
+      const tool = MAC_TOOLS.find((entry) => entry.name === "run_mac_command");
+      expect(tool?.parameters.properties).toHaveProperty("confirmed");
+    });
+
+    it("tells Eve to ask before sending", () => {
+      const text = compileInstructions(DEFAULT_PERSONALITY);
+      expect(text).toMatch(/SEND_MESSAGE/);
+      expect(text).toMatch(/confirmed true/);
+    });
+  });
 });

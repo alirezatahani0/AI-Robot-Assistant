@@ -9,6 +9,8 @@ export type ActionSpec = {
   takesArgs: boolean;
   parse: (body: string) => string | null;
   timeoutMs?: number;
+  /** The user must say yes out loud before this runs. */
+  needsConfirm?: boolean;
 };
 
 export function unsafe(value: string): boolean {
@@ -195,3 +197,43 @@ ACTIONS.NEXT_TRACK = { takesArgs: false, parse: noArgs };
 ACTIONS.PREVIOUS_TRACK = { takesArgs: false, parse: noArgs };
 ACTIONS.PLAY_PLAYLIST = { takesArgs: true, parse: (body) => plainText(body, SHORT_NAME) };
 ACTIONS.GET_NOW_PLAYING = { takesArgs: false, parse: noArgs };
+
+const PHONE = /^\+?[0-9]{6,15}$/;
+const EMAIL = /^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,24}$/;
+const isHandle = (value: string): boolean => PHONE.test(value) || EMAIL.test(value);
+
+ACTIONS.FIND_CONTACT = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body) };
+
+ACTIONS.SEND_MESSAGE = {
+  takesArgs: true,
+  needsConfirm: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 2);
+    if (!parts) return null;
+    const who = isHandle(parts[0]) ? parts[0] : plainText(parts[0]);
+    const text = plainText(parts[1]);
+    return who && text ? `${who} | ${text}` : null;
+  },
+};
+
+ACTIONS.COUNT_UNREAD_MAIL = { takesArgs: false, timeoutMs: SLOW_CALENDAR_MS, parse: noArgs };
+ACTIONS.LIST_MAIL = { takesArgs: false, timeoutMs: SLOW_CALENDAR_MS, parse: noArgs };
+
+ACTIONS.DRAFT_MAIL = {
+  takesArgs: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 3);
+    if (!parts || !EMAIL.test(parts[0])) return null;
+    const subject = plainText(parts[1]);
+    const text = plainText(parts[2]);
+    return subject && text ? `${parts[0]} | ${subject} | ${text}` : null;
+  },
+};
+
+ACTIONS.START_CALL = {
+  takesArgs: true,
+  needsConfirm: true,
+  parse: (body) => (isHandle(body.trim()) ? body.trim() : null),
+};

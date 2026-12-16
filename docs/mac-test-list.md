@@ -90,3 +90,19 @@ Music control works with the Music app. Put a song in your library first.
 | "Pause the music" | Music pauses. |
 | "Play my playlist Chill Mix" (use one of your playlists) | That playlist plays. |
 | "Play my playlist Banana" | Eve says she could not play it. |
+
+## Batch 7: contacts, messages, mail, calls
+
+macOS asks for permission for Contacts, Messages, and Mail the first time. Test messages on yourself or a friend who expects it.
+
+| Say | Expect |
+| --- | --- |
+| "What's Sam's number?" (a real contact) | Eve reads the contact's name and number. |
+| "Send a message to Sam saying running late" | Eve repeats the name and message and asks you to confirm. Nothing is sent yet. |
+| ...then "No, cancel" | Nothing is sent. |
+| ...or "Yes, send it" | The message is sent and Eve confirms. Check the Messages app. |
+| "Send a message to Banana saying hi" (not a contact) | After you confirm, Eve says no contact was found. |
+| "How many unread emails do I have?" | Eve gives the count. |
+| "Read my latest emails" | Eve reads sender and subject for 5 emails. |
+| "Draft an email to me at your own address about lunch saying are you free on Friday" | A draft opens in Mail. It is not sent. |
+| "Call Sam on FaceTime" | Eve asks for a yes, then FaceTime opens for that number. |

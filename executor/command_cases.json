@@ -179,6 +179,38 @@
   [
    "GET_NOW_PLAYING",
    "GET_NOW_PLAYING"
+  ],
+  [
+   "FIND_CONTACT Sam",
+   "FIND_CONTACT Sam"
+  ],
+  [
+   "SEND_MESSAGE Sam | Running late",
+   "SEND_MESSAGE Sam | Running late"
+  ],
+  [
+   "SEND_MESSAGE +4915112345678 | Hello there",
+   "SEND_MESSAGE +4915112345678 | Hello there"
+  ],
+  [
+   "SEND_MESSAGE sam@example.com | Hi",
+   "SEND_MESSAGE sam@example.com | Hi"
+  ],
+  [
+   "COUNT_UNREAD_MAIL",
+   "COUNT_UNREAD_MAIL"
+  ],
+  [
+   "LIST_MAIL",
+   "LIST_MAIL"
+  ],
+  [
+   "DRAFT_MAIL sam@example.com | Lunch | Are you free on Friday?",
+   "DRAFT_MAIL sam@example.com | Lunch | Are you free on Friday?"
+  ],
+  [
+   "START_CALL +4915112345678",
+   "START_CALL +4915112345678"
   ]
  ],
  "invalid": [
@@ -274,6 +306,26 @@
   "PREVIOUS_TRACK x",
   "PLAY_PLAYLIST",
   "PLAY_PLAYLIST ../x",
-  "GET_NOW_PLAYING x"
+  "GET_NOW_PLAYING x",
+  "FIND_CONTACT",
+  "FIND_CONTACT a/b",
+  "FIND_CONTACT $(id)",
+  "SEND_MESSAGE Sam",
+  "SEND_MESSAGE | text",
+  "SEND_MESSAGE Sam | ",
+  "SEND_MESSAGE Sam | <b>hi</b>",
+  "SEND_MESSAGE Sam | rm -rf /",
+  "SEND_MESSAGE Sam; id | hi",
+  "SEND_MESSAGE Sam | hi | extra",
+  "COUNT_UNREAD_MAIL now",
+  "LIST_MAIL 5",
+  "DRAFT_MAIL Sam | Lunch | Hi",
+  "DRAFT_MAIL sam@example.com | Lunch",
+  "DRAFT_MAIL sam@example.com | Lunch | <b>x</b>",
+  "START_CALL",
+  "START_CALL Sam",
+  "START_CALL 123",
+  "START_CALL +49151 12345; id",
+  "START_CALL facetime://x"
  ]
 }

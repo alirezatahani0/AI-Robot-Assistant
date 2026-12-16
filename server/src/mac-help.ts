@@ -43,6 +43,12 @@ export const MAC_SYNTAX: string[] = [
   "PREVIOUS_TRACK",
   "PLAY_PLAYLIST <name>",
   "GET_NOW_PLAYING",
+  "FIND_CONTACT <name>",
+  "SEND_MESSAGE <name or number or email> | <text>",
+  "COUNT_UNREAD_MAIL",
+  "LIST_MAIL",
+  "DRAFT_MAIL <email> | <subject> | <text>",
+  "START_CALL <phone number or email>",
 ];
 
 export const MAC_RULES: string[] = [
@@ -58,4 +64,6 @@ export const MAC_RULES: string[] = [
   "GET_BATTERY, GET_WIFI, GET_TIME, and GET_WEATHER return information. Say the result in one short natural sentence. GET_WEATHER looks up the weather for the place this Mac is in.",
   "To open a web page, use OPEN_URL with a full https address, SEARCH_WEB with search words, or OPEN_SITE for a well known site. GET_TAB tells you the title and address of the page the user has open in Safari or Chrome.",
   "For music, use PLAY_MEDIA, PAUSE_MEDIA, NEXT_TRACK, PREVIOUS_TRACK, PLAY_PLAYLIST with a playlist name, and GET_NOW_PLAYING to say what is playing. These control the Music app on the Mac.",
+  "To look someone up, call FIND_CONTACT. COUNT_UNREAD_MAIL and LIST_MAIL read the inbox. DRAFT_MAIL opens a draft in Mail and never sends it.",
+  "SEND_MESSAGE and START_CALL reach other people, so first say who and exactly what, ask the user to confirm, and wait for a clear yes. Only then call run_mac_command with confirmed true. If they say no or change anything, do not send.",
 ];
