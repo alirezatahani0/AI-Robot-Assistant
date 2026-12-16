@@ -659,25 +659,21 @@ static void setup_ui_show_qr(const char* payload) {
     draw_status2("SETUP ERROR", "restart the robot");
     return;
   }
+  // Right column is 88 px wide: built-in font at size 2 gives 7 letters of 12 px per line.
   tft.setTextWrap(false);
-  tft.setFont(&FreeSansBold9pt7b);
-  tft.setTextColor(COL_FACE);
-  tft.setCursor(192, 26);
-  tft.print("WIFI SETUP");
-  tft.setFont(&FreeSans9pt7b);
-  tft.setTextColor(0xFFFF);
-  tft.setCursor(192, 72);
-  tft.print("Scan with");
-  tft.setCursor(192, 94);
-  tft.print("the app");
-  tft.setTextColor(COL_PRICE_MUTED);
-  tft.setCursor(192, 142);
-  tft.print("Tap the pad");
-  tft.setCursor(192, 164);
-  tft.print("to see the");
-  tft.setCursor(192, 186);
-  tft.print("codes");
   tft.setFont(nullptr);
+  tft.setTextSize(2);
+  const struct { int y; const char* text; uint16_t color; } lines[] = {
+      {16, "WIFI", COL_FACE},    {36, "SETUP", COL_FACE},
+      {84, "Scan", 0xFFFF},      {104, "with", 0xFFFF},      {124, "app", 0xFFFF},
+      {160, "Tap pad", COL_PRICE_MUTED}, {180, "=codes", COL_PRICE_MUTED},
+  };
+  for (const auto& l : lines) {
+    tft.setTextColor(l.color);
+    tft.setCursor(192, l.y);
+    tft.print(l.text);
+  }
+  tft.setTextSize(1);
 }
 
 static void setup_ui_show_codes(const char* name, const char* password, const char* pop) {

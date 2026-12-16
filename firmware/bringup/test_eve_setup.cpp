@@ -48,6 +48,7 @@ int main() {
   const int n = eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M4PH9X", "H4T7WN3Y");
   expect_true(n > 0 && (size_t)n == strlen(qr), "qr length matches");
   expect_true(strstr(qr, "\"transport\":\"softap\"") != nullptr, "qr says softap");
+  expect_true(strstr(qr, "\"security\":1") != nullptr, "qr asks for security 1");
   expect_true(strstr(qr, "\"pop\":\"H4T7WN3Y\"") != nullptr, "qr carries the pop");
   expect_true(strstr(qr, "\"password\":\"K7M4PH9X\"") != nullptr, "qr carries the hotspot password");
   expect_true(strstr(qr, "\"name\":\"EVE-A1B2C3\"") != nullptr, "qr carries the name");

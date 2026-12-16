@@ -36,13 +36,14 @@ static inline bool eve_json_safe(const char* s) {
 }
 
 // The text inside the QR code, in the format the Espressif "ESP SoftAP Provisioning"
-// phone app reads. Returns the length, or -1 if a field is empty, unsafe or too long.
+// phone app reads. "security":1 matters: without it the app tries Security 2 and the
+// robot (Security 1 only) refuses with "Security version mismatch". Returns the length, or -1 if a field is empty, unsafe or too long.
 inline int eve_build_setup_qr(char* out, size_t cap, const char* name, const char* password,
                               const char* pop) {
   if (!eve_json_safe(name) || !eve_json_safe(password) || !eve_json_safe(pop)) return -1;
   const int n = snprintf(out, cap,
                          "{\"ver\":\"v1\",\"name\":\"%s\",\"password\":\"%s\",\"pop\":\"%s\","
-                         "\"transport\":\"softap\"}",
+                         "\"transport\":\"softap\",\"security\":1}",
                          name, password, pop);
   if (n < 0 || (size_t)n >= cap) return -1;
   return n;
