@@ -260,3 +260,50 @@ ACTIONS.SET_CLIPBOARD = { takesArgs: true, parse: (body) => plainText(body) };
 ACTIONS.OPEN_FOLDER = { takesArgs: true, parse: folderName };
 ACTIONS.LIST_RECENT_FILES = { takesArgs: true, parse: folderName };
 ACTIONS.GET_DISK = { takesArgs: false, parse: noArgs };
+
+ACTIONS.LIST_CALENDARS = { takesArgs: false, timeoutMs: SLOW_CALENDAR_MS, parse: noArgs };
+ACTIONS.SET_DEFAULT_CALENDAR = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body, SHORT_NAME) };
+ACTIONS.CLEAR_DEFAULT_CALENDAR = { takesArgs: false, parse: noArgs };
+
+ACTIONS.SET_ALLDAY_EVENT = {
+  takesArgs: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 2);
+    if (!parts) return null;
+    const title = plainText(parts[0]);
+    if (!title || parts[1].length !== 10 || !isoTime(`${parts[1]}T00:00:00`)) return null;
+    return `${title} | ${parts[1]}`;
+  },
+};
+
+const REPEATS = ["daily", "weekly", "monthly", "yearly"];
+
+ACTIONS.SET_REPEATING_EVENT = {
+  takesArgs: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 5);
+    if (!parts) return null;
+    const [title, start, end, alertRaw, repeat] = parts;
+    if (!plainText(title) || !isoTime(start) || !isoTime(end) || start >= end) return null;
+    const alert = wholeNumber(alertRaw, 0, 1440);
+    if (alert === null || !REPEATS.includes(repeat)) return null;
+    return `${title} | ${start} | ${end} | ${alert} | ${repeat}`;
+  },
+};
+
+ACTIONS.SET_EVENT_LOCATION = {
+  takesArgs: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 3);
+    if (!parts) return null;
+    const [title, start, place] = parts;
+    if (!plainText(title) || !isoTime(start) || !plainText(place)) return null;
+    return `${title} | ${start} | ${place}`;
+  },
+};
+
+ACTIONS.DELETE_REMINDER = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body) };
+ACTIONS.CHECK_PERMISSIONS = { takesArgs: false, timeoutMs: 60_000, parse: noArgs };

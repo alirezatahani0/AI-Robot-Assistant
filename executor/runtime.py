@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 
-from commands import execute_command, log_command
+from commands import execute_command, log_command, supported_commands
 from eve_executor import load_config
 from ws_client import WebSocketClient
 
@@ -81,6 +81,7 @@ class ExecutorRuntime:
                 reply = client.recv_json()
                 if reply.get("type") != "auth" or reply.get("ok") is not True:
                     raise ConnectionError("executor token was rejected")
+                client.send_json({"type": "hello", "commands": supported_commands()})
                 self._set_status("connected", f"Connected to {server}")
                 self._note(f"{datetime.now(timezone.utc).isoformat()} connected {server}")
                 while not self._stop.is_set():

@@ -111,3 +111,32 @@ def _run_due(arg: str, run) -> dict:
 
 register(Action("COMPLETE_REMINDER", True, _parse_complete, _run_complete))
 register(Action("SET_REMINDER_DUE", True, _parse_due, _run_due))
+
+
+DELETE_REMINDER_SCRIPT = """
+on run argv
+  set target to item 1 of argv
+  set removed to 0
+  tell application "Reminders"
+    set found to (every reminder whose name is target)
+    repeat with r in found
+      delete r
+      set removed to removed + 1
+    end repeat
+  end tell
+  if removed is 0 then return "missing"
+  return "deleted"
+end run
+"""
+
+
+def _run_delete(arg: str, run) -> dict:
+    result = osascript(run, DELETE_REMINDER_SCRIPT, arg)
+    if result.returncode != 0:
+        return fail("the reminder was not deleted")
+    if (result.stdout or "").strip() == "deleted":
+        return ok(f"reminder {arg} deleted")
+    return fail(f"no reminder named {arg}")
+
+
+register(Action("DELETE_REMINDER", True, _parse_complete, _run_delete))

@@ -6,8 +6,10 @@ import re
 import subprocess
 from datetime import datetime, timezone
 
+import state
 from registry import ACTIONS, CommandError, fail
 import act_calendar  # noqa: F401  (each of these registers its commands)
+import act_admin  # noqa: F401
 import act_comms  # noqa: F401
 import act_media  # noqa: F401
 import act_misc  # noqa: F401
@@ -53,7 +55,12 @@ on run argv
   set startDate to my dateFromIso(startIso)
   set endDate to my dateFromIso(endIso)
   tell application "Calendar"
-    tell calendar 1
+    if (count of argv) > 4 then
+      set targetCalendar to calendar (item 5 of argv)
+    else
+      set targetCalendar to calendar 1
+    end if
+    tell targetCalendar
       set theEvent to make new event with properties {summary:eventTitle, start date:startDate, end date:endDate}
       make new display alarm at end of display alarms of theEvent with properties {trigger interval:(-alertMinutes)}
     end tell
@@ -69,20 +76,22 @@ on run argv
   set startDate to my dateFromIso(startIso)
   set deletedCount to 0
   tell application "Calendar"
-    tell calendar 1
-      set candidates to (every event whose summary is eventTitle)
-      set doomed to {}
-      repeat with e in candidates
-        set s to start date of e
-        if (year of s = year of startDate) and (month of s as integer = month of startDate as integer) and (day of s = day of startDate) and (hours of s = hours of startDate) and (minutes of s = minutes of startDate) then
-          set end of doomed to contents of e
-        end if
-      end repeat
-      repeat with e in doomed
-        delete e
-        set deletedCount to deletedCount + 1
-      end repeat
-    end tell
+    repeat with c in calendars
+      try
+        set candidates to (every event of c whose summary is eventTitle)
+        set doomed to {}
+        repeat with e in candidates
+          set s to start date of e
+          if (year of s = year of startDate) and (month of s as integer = month of startDate as integer) and (day of s = day of startDate) and (hours of s = hours of startDate) and (minutes of s = minutes of startDate) then
+            set end of doomed to contents of e
+          end if
+        end repeat
+        repeat with e in doomed
+          delete e
+          set deletedCount to deletedCount + 1
+        end repeat
+      end try
+    end repeat
     activate
   end tell
   if deletedCount is 0 then
@@ -134,6 +143,11 @@ def _parse_calendar_delete_payload(body: str) -> str:
     if not EVENT_WHEN.fullmatch(start):
         raise CommandError("event times must be YYYY-MM-DDTHH:MM:SS")
     return f"{title} | {start}"
+
+
+def supported_commands() -> list[str]:
+    built_in = ["OPEN_CALENDAR", "OPEN_NOTES", "OPEN_APP", "SET_REMINDER", "SET_CALENDAR_EVENT", "DELETE_CALENDAR_EVENT"]
+    return sorted(set(built_in) | set(ACTIONS))
 
 
 def parse_command(line: str) -> tuple[str, str | None]:
@@ -222,8 +236,10 @@ def execute_command(line: str, run=subprocess.run) -> dict:
         )
     elif verb == "SET_CALENDAR_EVENT":
         title, start, end, alert_minutes = [part.strip() for part in (arg or "").split(" | ")]
+        default_calendar = state.get("default_calendar")
+        extra = [default_calendar] if default_calendar else []
         result = run(
-            ["osascript", "-e", CALENDAR_EVENT_SCRIPT, "--", title, start, end, alert_minutes],
+            ["osascript", "-e", CALENDAR_EVENT_SCRIPT, "--", title, start, end, alert_minutes, *extra],
             capture_output=True,
             text=True,
         )

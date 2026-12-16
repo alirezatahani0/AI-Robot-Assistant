@@ -255,3 +255,214 @@ register(Action("LIST_CALENDAR_EVENTS", True, _parse_list, _run_list))
 register(Action("NEXT_CALENDAR_EVENT", False, lambda body: body, _run_next))
 register(Action("UPDATE_CALENDAR_EVENT", True, _parse_update, _run_update))
 register(Action("FIND_FREE_TIME", True, _parse_free, _run_free))
+
+
+# --- default calendar, all-day, repeating, and location ---------------------------------
+
+import state  # noqa: E402
+from registry import SHORT_NAME  # noqa: E402
+
+CALENDAR_NAME = SHORT_NAME
+
+LIST_CALENDARS_SCRIPT = """
+tell application "Calendar"
+  set out to {}
+  repeat with c in calendars
+    set end of out to name of c
+  end repeat
+  set AppleScript's text item delimiters to linefeed
+  return out as text
+end tell
+"""
+
+CHECK_CALENDAR_SCRIPT = """
+on run argv
+  tell application "Calendar"
+    if (exists calendar (item 1 of argv)) then return "yes"
+  end tell
+  return "no"
+end run
+"""
+
+ALLDAY_SCRIPT = (
+    """
+on run argv
+  set eventTitle to item 1 of argv
+  set startDate to my dateFromIso((item 2 of argv) & "T00:00:00")
+  set endDate to startDate + 1 * days
+  tell application "Calendar"
+    if (count of argv) > 2 then
+      set targetCalendar to calendar (item 3 of argv)
+    else
+      set targetCalendar to calendar 1
+    end if
+    tell targetCalendar
+      make new event with properties {summary:eventTitle, start date:startDate, end date:endDate, allday event:true}
+    end tell
+    activate
+  end tell
+  return "saved"
+end run
+"""
+    + ISO_HELPERS
+)
+
+REPEATING_SCRIPT = (
+    """
+on run argv
+  set eventTitle to item 1 of argv
+  set startDate to my dateFromIso(item 2 of argv)
+  set endDate to my dateFromIso(item 3 of argv)
+  set alertMinutes to (item 4 of argv) as integer
+  set rule to item 5 of argv
+  tell application "Calendar"
+    if (count of argv) > 5 then
+      set targetCalendar to calendar (item 6 of argv)
+    else
+      set targetCalendar to calendar 1
+    end if
+    tell targetCalendar
+      set theEvent to make new event with properties {summary:eventTitle, start date:startDate, end date:endDate, recurrence:rule}
+      make new display alarm at end of display alarms of theEvent with properties {trigger interval:(-alertMinutes)}
+    end tell
+    activate
+  end tell
+  return "saved"
+end run
+"""
+    + ISO_HELPERS
+)
+
+LOCATION_SCRIPT = (
+    """
+on run argv
+  set eventTitle to item 1 of argv
+  set oldStart to my dateFromIso(item 2 of argv)
+  set theLocation to item 3 of argv
+  set changed to 0
+  tell application "Calendar"
+    repeat with c in calendars
+      try
+        set candidates to (every event of c whose summary is eventTitle)
+        repeat with e in candidates
+          set s to start date of e
+          if (year of s = year of oldStart) and (month of s as integer = month of oldStart as integer) and (day of s = day of oldStart) and (hours of s = hours of oldStart) and (minutes of s = minutes of oldStart) then
+            set location of e to theLocation
+            set changed to changed + 1
+          end if
+        end repeat
+      end try
+    end repeat
+  end tell
+  if changed is 0 then return "missing"
+  return "updated"
+end run
+"""
+    + ISO_HELPERS
+)
+
+REPEAT_RULES = {
+    "daily": "FREQ=DAILY;INTERVAL=1",
+    "weekly": "FREQ=WEEKLY;INTERVAL=1",
+    "monthly": "FREQ=MONTHLY;INTERVAL=1",
+    "yearly": "FREQ=YEARLY;INTERVAL=1",
+}
+
+
+def _no_args(body: str) -> str:
+    return body
+
+
+def _run_list_calendars(_arg: str, run) -> dict:
+    result = osascript(run, LIST_CALENDARS_SCRIPT)
+    if result.returncode != 0:
+        return fail("could not read the calendars")
+    names = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
+    current = state.get("default_calendar")
+    text = f"{len(names)} calendars: " + ", ".join(names[:20])
+    if current:
+        text += f". New events go to {current}"
+    return ok(text)
+
+
+def _parse_calendar_name(body: str) -> str:
+    return plain_text(body, "calendar name", CALENDAR_NAME)
+
+
+def _run_set_default(arg: str, run) -> dict:
+    check = osascript(run, CHECK_CALENDAR_SCRIPT, arg)
+    if check.returncode != 0 or (check.stdout or "").strip() != "yes":
+        return fail(f"no calendar named {arg}")
+    state.put("default_calendar", arg)
+    return ok(f"new events will go to {arg}")
+
+
+def _run_clear_default(_arg: str, _run) -> dict:
+    state.put("default_calendar", None)
+    return ok("new events go to the first calendar again")
+
+
+def _default_args() -> list[str]:
+    name = state.get("default_calendar")
+    return [name] if name else []
+
+
+def _parse_allday(body: str) -> str:
+    title, day = split_fields(body, 2, "SET_ALLDAY_EVENT needs a title and a date")
+    title = plain_text(title, "event title", PLAIN_TEXT)
+    iso_time(day + "T00:00:00")
+    if len(day) != 10:
+        raise CommandError("date must be YYYY-MM-DD")
+    return f"{title} | {day}"
+
+
+def _run_allday(arg: str, run) -> dict:
+    title, day = [part.strip() for part in arg.split(" | ")]
+    result = osascript(run, ALLDAY_SCRIPT, title, day, *_default_args())
+    return ok(f"all-day event {title} saved for {day}") if result.returncode == 0 else fail("the event was not saved")
+
+
+def _parse_repeating(body: str) -> str:
+    title, start, end, alert_raw, repeat = split_fields(
+        body, 5, "SET_REPEATING_EVENT needs title, start, end, alert minutes, and how often"
+    )
+    title = plain_text(title, "event title", PLAIN_TEXT)
+    iso_time(start)
+    iso_time(end)
+    if start >= end:
+        raise CommandError("event end must be after start")
+    alert = whole_number(alert_raw, 0, 1440, "alert minutes")
+    if repeat not in REPEAT_RULES:
+        raise CommandError("repeat must be daily, weekly, monthly, or yearly")
+    return f"{title} | {start} | {end} | {alert} | {repeat}"
+
+
+def _run_repeating(arg: str, run) -> dict:
+    title, start, end, alert, repeat = [part.strip() for part in arg.split(" | ")]
+    result = osascript(run, REPEATING_SCRIPT, title, start, end, alert, REPEAT_RULES[repeat], *_default_args())
+    return ok(f"{repeat} event {title} saved") if result.returncode == 0 else fail("the event was not saved")
+
+
+def _parse_location(body: str) -> str:
+    title, start, place = split_fields(body, 3, "SET_EVENT_LOCATION needs title, start, and a place")
+    title = plain_text(title, "event title", PLAIN_TEXT)
+    iso_time(start)
+    return f"{title} | {start} | {plain_text(place, 'place', PLAIN_TEXT)}"
+
+
+def _run_location(arg: str, run) -> dict:
+    title, start, place = [part.strip() for part in arg.split(" | ")]
+    result = osascript(run, LOCATION_SCRIPT, title, start, place)
+    if result.returncode != 0:
+        return fail("the event was not changed")
+    if (result.stdout or "").strip() == "updated":
+        return ok(f"location of {title} set to {place}")
+    return fail("calendar event was not found")
+
+
+register(Action("LIST_CALENDARS", False, _no_args, _run_list_calendars))
+register(Action("SET_DEFAULT_CALENDAR", True, _parse_calendar_name, _run_set_default))
+register(Action("CLEAR_DEFAULT_CALENDAR", False, _no_args, _run_clear_default))
+register(Action("SET_ALLDAY_EVENT", True, _parse_allday, _run_allday))
+register(Action("SET_REPEATING_EVENT", True, _parse_repeating, _run_repeating))
+register(Action("SET_EVENT_LOCATION", True, _parse_location, _run_location))

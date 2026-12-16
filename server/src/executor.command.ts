@@ -74,7 +74,10 @@ export function commandTimeoutMs(line: string): number {
   return (Object.hasOwn(ACTIONS, name) ? ACTIONS[name].timeoutMs : undefined) ?? 8000;
 }
 
+const ALWAYS_CONFIRM = new Set(["DELETE_CALENDAR_EVENT"]);
+
 export function commandNeedsConfirm(line: string): boolean {
   const name = line.split(" ", 1)[0];
+  if (ALWAYS_CONFIRM.has(name)) return true;
   return Object.hasOwn(ACTIONS, name) && ACTIONS[name].needsConfirm === true;
 }

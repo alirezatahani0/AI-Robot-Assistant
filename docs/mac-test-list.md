@@ -128,3 +128,20 @@ macOS asks for permission for Contacts, Messages, and Mail the first time. Test 
 - The executor window or terminal log shows each command as accepted or rejected.
 - Permission errors mention what to allow in System Settings, Privacy and Security (Automation, Accessibility, Screen Recording, Contacts).
 - Restart the server and the executor after any code change.
+
+## Batch 9: calendar choice, all-day and repeating events, permissions, helper health
+
+| Say | Expect |
+| --- | --- |
+| "Check my Mac permissions" | Eve says which are allowed and which are blocked, with where to fix them. |
+| "Which calendars do I have?" | Eve names your calendars. |
+| "Put new events in my Work calendar" (use a real calendar name) | Eve confirms. The next event you add lands in that calendar. |
+| "Add an all-day event Holiday on December 24th" | An all-day event appears. |
+| "Add a daily standup at 9:30 for 15 minutes" | A repeating event appears. |
+| "Set the location of lunch tomorrow at noon to Cafe Roma" | The event shows the place. |
+| "Delete my lunch event tomorrow at noon" | Eve repeats which event and waits for a yes before deleting. |
+| "Delete the reminder buy tea" | The reminder is gone. |
+
+Dashboard (`http://127.0.0.1:8787/dashboards/default`): a "Mac actions" list shows the last commands and results, and the header shows "mac helper: connected (N commands)".
+
+Start at login (optional): `python3 scripts/autostart.py install`, then log out and in. `python3 scripts/autostart.py uninstall` undoes it.

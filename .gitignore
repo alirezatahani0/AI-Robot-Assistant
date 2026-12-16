@@ -25,3 +25,4 @@ server/data/eves/
 executor/certs/
 executor/.venv/
 executor/config.json
+executor/state.json

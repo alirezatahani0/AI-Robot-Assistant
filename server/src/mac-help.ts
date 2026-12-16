@@ -58,6 +58,14 @@ export const MAC_SYNTAX: string[] = [
   "OPEN_FOLDER <desktop|documents|downloads|pictures|music|movies|home>",
   "LIST_RECENT_FILES <desktop|documents|downloads|pictures|music|movies|home>",
   "GET_DISK",
+  "LIST_CALENDARS",
+  "SET_DEFAULT_CALENDAR <name>",
+  "CLEAR_DEFAULT_CALENDAR",
+  "SET_ALLDAY_EVENT <title> | <YYYY-MM-DD>",
+  "SET_REPEATING_EVENT <title> | <start> | <end> | <alert_minutes> | <daily|weekly|monthly|yearly>",
+  "SET_EVENT_LOCATION <title> | <start> | <place>",
+  "DELETE_REMINDER <text>",
+  "CHECK_PERMISSIONS",
 ];
 
 export const MAC_RULES: string[] = [
@@ -78,4 +86,7 @@ export const MAC_RULES: string[] = [
   "A reminder with a time uses SET_REMINDER_DUE with a local time like 2026-12-17T09:30:00. To tick one off, use COMPLETE_REMINDER with its exact text (call LIST_REMINDERS first if unsure).",
   "QUIT_APP closes an app and HIDE_APP hides its windows. GET_CLIPBOARD reads what the user copied last, SET_CLIPBOARD copies text. OPEN_FOLDER and LIST_RECENT_FILES work on the user's common folders only. GET_DISK says the free space.",
   "For a morning briefing, run these one at a time and then say a short summary in the user's language: GET_TIME, LIST_CALENDAR_EVENTS for today, LIST_REMINDERS, and GET_WEATHER. If one fails, skip it and carry on. Keep it under about 30 seconds of speech.",
+  "To pick which calendar new events go in, call LIST_CALENDARS, then SET_DEFAULT_CALENDAR with a name. For all-day events use SET_ALLDAY_EVENT; for events that repeat use SET_REPEATING_EVENT; to add a place to an event use SET_EVENT_LOCATION. DELETE_REMINDER removes a reminder by its exact text.",
+  "DELETE_CALENDAR_EVENT also needs a spoken yes first: say which event, wait for a clear yes, then call with confirmed true.",
+  "If the user asks whether the Mac is set up properly, or an action fails with a permission error, call CHECK_PERMISSIONS and read the result.",
 ];

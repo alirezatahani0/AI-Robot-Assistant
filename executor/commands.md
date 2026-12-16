@@ -142,6 +142,29 @@ Examples:
 - `SET_VOLUME 40`
 - `OPEN_URL https://example.com`
 
+## Calendar choice, all-day and repeating events, and permissions
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| List calendars | `LIST_CALENDARS` | Returns your calendar names and the one new events use. | None |
+| Choose the calendar | `SET_DEFAULT_CALENDAR <name>` | New events go into that calendar. Remembered between runs in `executor/state.json`. | Exact calendar name |
+| Go back to the default | `CLEAR_DEFAULT_CALENDAR` | New events go to the first calendar again. | None |
+| All-day event | `SET_ALLDAY_EVENT <title> \| <YYYY-MM-DD>` | Creates an all-day event. | A plain date |
+| Repeating event | `SET_REPEATING_EVENT <title> \| <start> \| <end> \| <alert_minutes> \| <how_often>` | Creates an event that repeats. | `how_often`: `daily`, `weekly`, `monthly`, or `yearly` |
+| Event place | `SET_EVENT_LOCATION <title> \| <start> \| <place>` | Sets the location of an existing event. | Title and start find the event |
+| Delete a reminder | `DELETE_REMINDER <text>` | Deletes reminders with that exact text. | Exact text |
+| Check permissions | `CHECK_PERMISSIONS` | Tests Calendar, Reminders, Notes, Contacts, System Events, and Accessibility, and names the ones macOS has blocked. | None |
+
+`DELETE_CALENDAR_EVENT` now also needs a spoken yes, the same as sending a message.
+
+## What the helper tells the server
+
+When the helper connects it sends the list of commands it can run. The server uses it two ways: the dashboard shows the count, and a command the helper does not know gets a clear answer ("restart the Mac helper to load the new commands") instead of a silent failure. The server also keeps the last 50 commands with their results and shows them on the dashboard.
+
+## Starting at login
+
+`python3 scripts/autostart.py install` writes two launch agents (`com.eve.server` and `com.eve.executor`) that start at login and restart after a crash. `uninstall` removes them and `status` shows whether they are loaded. Logs go to `~/Library/Logs/Eve`. The agents hold no tokens: the server reads `.env`, and the helper reads `executor/config.json`.
+
 ## Result
 
 Every command returns one short status:

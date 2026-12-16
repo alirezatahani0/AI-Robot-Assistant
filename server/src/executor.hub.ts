@@ -23,7 +23,14 @@ function tokensMatch(given: string, expected: string): boolean {
   return timingSafeEqual(left, right);
 }
 
+export type CommandRecord = { at: string; command: string; ok: boolean; status: string };
+
+const MAX_HISTORY = 50;
+
 export class ExecutorHub {
+  private capabilities: string[] | null = null;
+  private readonly history: CommandRecord[] = [];
+
   private wss: WebSocketServer | null = null;
   private socket: WebSocket | null = null;
   private readonly pendingSockets = new Set<WebSocket>();
@@ -40,7 +47,10 @@ export class ExecutorHub {
       socket.on("close", () => {
         clearTimeout(timer);
         this.pendingSockets.delete(socket);
-        if (this.socket === socket) this.socket = null;
+        if (this.socket === socket) {
+          this.socket = null;
+          this.capabilities = null;
+        }
       });
     });
   }
@@ -49,9 +59,41 @@ export class ExecutorHub {
     return this.socket !== null && this.socket.readyState === this.socket.OPEN;
   }
 
-  run(command: string, timeoutMs = commandTimeoutMs(command)): Promise<ExecutorResult> {
+  /** What the connected helper says it can run, or null until it says. */
+  commands(): string[] | null {
+    return this.capabilities ? [...this.capabilities] : null;
+  }
+
+  info(): { connected: boolean; commands: number | null; history: CommandRecord[] } {
+    return {
+      connected: this.connected(),
+      commands: this.capabilities ? this.capabilities.length : null,
+      history: this.history.slice(-20).reverse(),
+    };
+  }
+
+  async run(command: string, timeoutMs = commandTimeoutMs(command)): Promise<ExecutorResult> {
+    const result = await this.dispatch(command, timeoutMs);
+    this.history.push({
+      at: new Date().toISOString(),
+      command: command.slice(0, 120),
+      ok: result.ok,
+      status: result.status.slice(0, 160),
+    });
+    if (this.history.length > MAX_HISTORY) this.history.splice(0, this.history.length - MAX_HISTORY);
+    return result;
+  }
+
+  private dispatch(command: string, timeoutMs: number): Promise<ExecutorResult> {
     if (!this.connected() || !this.socket) {
       return Promise.resolve({ ok: false, status: "Mac executor is not connected" });
+    }
+    const verb = command.split(" ", 1)[0];
+    if (this.capabilities && !this.capabilities.includes(verb)) {
+      return Promise.resolve({
+        ok: false,
+        status: `the Mac helper does not know ${verb} yet. Restart the Mac helper to load the new commands`,
+      });
     }
     const id = randomUUID();
     return new Promise((resolve) => {
@@ -104,14 +146,24 @@ export class ExecutorHub {
     }
     this.socket?.close();
     this.socket = socket;
+    this.capabilities = null;
     socket.send(JSON.stringify({ type: "auth", ok: true }));
   }
 
   private onMessage(raw: string): void {
-    let message: { id?: string; ok?: boolean; status?: string };
+    let message: { id?: string; ok?: boolean; status?: string; type?: string; commands?: unknown };
     try {
-      message = JSON.parse(raw) as { id?: string; ok?: boolean; status?: string };
+      message = JSON.parse(raw) as { id?: string; ok?: boolean; status?: string; type?: string; commands?: unknown };
     } catch {
+      return;
+    }
+    if ((message as { type?: string }).type === "hello") {
+      const list = (message as { commands?: unknown }).commands;
+      if (Array.isArray(list)) {
+        this.capabilities = list
+          .filter((item): item is string => typeof item === "string" && /^[A-Z_]{2,40}$/.test(item))
+          .slice(0, 300);
+      }
       return;
     }
     if (!message.id) return;

@@ -24,10 +24,16 @@
           <div class="status">
             <div id="voiceState">voice: idle</div>
             <div id="robotState">robot: waiting to connect</div>
+            <div id="macState">mac helper: waiting to connect</div>
             <div class="meta" id="updatedAt"></div>
           </div>
         </header>
         <section class="grid" id="traits"></section>
+        <section>
+          <h2>Mac actions</h2>
+          <div class="meta">The last commands Eve ran on this Mac, newest first.</div>
+          <ul id="macHistory"></ul>
+        </section>
         <div class="actions">
           <button id="saveBtn" type="button">Save now</button>
           <button id="resetBtn" class="secondary" type="button">Reset starter EVE</button>
@@ -58,10 +64,32 @@
             ? "robot: connected" + (robot.ip ? " (" + robot.ip + ")" : "")
             : "robot: not connected";
       }
+      const macEl = document.getElementById("macState");
+      const historyEl = document.getElementById("macHistory");
+      function showMac(mac) {
+        macEl.textContent =
+          mac && mac.connected
+            ? "mac helper: connected" + (mac.commands ? " (" + mac.commands + " commands)" : "")
+            : "mac helper: not connected";
+        historyEl.textContent = "";
+        const rows = (mac && mac.history) || [];
+        if (!rows.length) {
+          const li = document.createElement("li");
+          li.textContent = "nothing yet";
+          historyEl.appendChild(li);
+        }
+        rows.forEach((row) => {
+          const li = document.createElement("li");
+          const time = new Date(row.at).toLocaleTimeString();
+          li.textContent = (row.ok ? "ok  " : "fail ") + time + "  " + row.command + "  ->  " + row.status;
+          historyEl.appendChild(li);
+        });
+      }
       async function pollRobot() {
         try {
           const status = await fetch("/api/status").then((r) => r.json());
           showRobot(status.robot);
+          showMac(status.executor);
         } catch {
           robotEl.textContent = "robot: server not reachable";
         }
@@ -136,6 +164,7 @@
         render(personality);
         voiceEl.textContent = "voice: " + (status.voice || "idle");
         showRobot(status.robot);
+        showMac(status.executor);
       }
 
       document.getElementById("saveBtn").addEventListener("click", save);

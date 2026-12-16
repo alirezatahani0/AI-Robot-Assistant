@@ -16,6 +16,7 @@ import type { Request, Response } from "express";
 
 import { EventsService } from "../events.service.js";
 import type { TraitPatch } from "../personality/types.js";
+import { ExecutorHub } from "../executor.hub.js";
 import { RobotHub } from "../robot-hub.js";
 import { VoiceStatus } from "../voice-status.js";
 import { HeardLog } from "../heard-log.js";
@@ -30,6 +31,7 @@ export class EvesController {
     @Inject(EventsService) private readonly events: EventsService,
     @Inject(VoiceStatus) private readonly voiceStatus: VoiceStatus,
     @Inject(RobotHub) private readonly robotHub: RobotHub,
+    @Inject(ExecutorHub) private readonly executorHub: ExecutorHub,
     @Inject("MONGO_PING") private readonly mongoPing: () => Promise<boolean>,
     @Inject(InstructionLog) private readonly instructionLog: InstructionLog,
     @Inject(HeardLog) private readonly heardLog: HeardLog,
@@ -106,6 +108,7 @@ export class EvesController {
       eveId: eve.id,
       voice: this.voiceStatus.get().voice,
       robot: this.robotHub.status(),
+      executor: this.executorHub.info(),
       personality: eve.store.current(),
     };
   }
