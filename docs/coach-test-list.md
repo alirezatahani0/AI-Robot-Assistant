@@ -53,7 +53,7 @@ Heads-ups wait while a conversation is running and are dropped after 10 minutes 
 ## Webhook for a CRM
 
 ```
-curl -X POST http://localhost:3000/api/coach/event \
+curl -X POST http://localhost:8787/api/coach/event \
   -H "x-eve-session: $EVE_SESSION_TOKEN" -H "content-type: application/json" \
   -d '{"type":"deal_won","account":"Acme"}'
 ```
