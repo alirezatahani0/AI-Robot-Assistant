@@ -15,6 +15,7 @@ export async function generatePhrases(options: {
   synth: Synth;
   force?: boolean;
   only?: string;
+  lang?: PhraseSpec["lang"];
   log?: (line: string) => void;
 }): Promise<GenerateResult> {
   const log = options.log ?? (() => undefined);
@@ -31,7 +32,7 @@ export async function generatePhrases(options: {
   for (const spec of allPhrases()) {
     const file = `${spec.lang}/${spec.id}.wav`;
     const before = old.get(`${spec.id}:${spec.lang}`);
-    const wanted = !options.only || spec.category === options.only;
+    const wanted = (!options.only || spec.category === options.only) && (!options.lang || spec.lang === options.lang);
     let exists = false;
     if (before) {
       try {

@@ -1,5 +1,7 @@
 # EVE user guide
 
+Looking for the friendly, illustrated version with every feature and example? Open [EVE-User-Guide.pdf](EVE-User-Guide.pdf). Rebuild it with `python3 docs/guide/build.py`.
+
 This guide explains how to talk to EVE, how to set a personality trait to an exact number, and what you should hear and see afterward.
 
 EVE is the desk robot. You speak to her after touching the pad. The server stores her personality and uses those numbers on every reply.
