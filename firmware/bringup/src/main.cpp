@@ -630,7 +630,6 @@ static void draw_status2(const char* a, const char* b) {
 
 // ---- Wi-Fi setup screens: page 1 is a QR code, page 2 is the same details in big letters ----
 static constexpr int QR_QUIET = 4;       // blank modules around the code
-static constexpr int QR_X = 8;
 static constexpr int QR_BOX_MAX = 156;   // about 65% of the screen height
 static constexpr int NOTE_TOP = 214;     // status strip at the bottom of both pages
 
@@ -638,12 +637,13 @@ static void qr_draw_cb(esp_qrcode_handle_t qr) {
   const int n = esp_qrcode_get_size(qr);
   const int scale = max(2, QR_BOX_MAX / (n + 2 * QR_QUIET));
   const int box = (n + 2 * QR_QUIET) * scale;
-  const int by = max(0, (NOTE_TOP - box) / 2);
-  tft.fillRect(QR_X, by, box, box, 0xFFFF);
+  const int bx = (W - box) / 2;
+  const int by = (H - box) / 2;
+  tft.fillRect(bx, by, box, box, 0xFFFF);
   for (int y = 0; y < n; ++y) {
     for (int x = 0; x < n; ++x) {
       if (esp_qrcode_get_module(qr, x, y)) {
-        tft.fillRect(QR_X + (QR_QUIET + x) * scale, by + (QR_QUIET + y) * scale, scale, scale, 0x0000);
+        tft.fillRect(bx + (QR_QUIET + x) * scale, by + (QR_QUIET + y) * scale, scale, scale, 0x0000);
       }
     }
   }
@@ -659,21 +659,6 @@ static void setup_ui_show_qr(const char* payload) {
     draw_status2("SETUP ERROR", "restart the robot");
     return;
   }
-  // Right column starts at x=172: built-in font at size 2 gives 8 letters of 12 px per line.
-  tft.setTextWrap(false);
-  tft.setFont(nullptr);
-  tft.setTextSize(2);
-  const struct { int y; const char* text; uint16_t color; } lines[] = {
-      {14, "WIFI", COL_FACE},    {34, "SETUP", COL_FACE},
-      {76, "Scan it", 0xFFFF},   {96, "with the", 0xFFFF},  {116, "camera", 0xFFFF},
-      {158, "Tap pad", COL_PRICE_MUTED}, {178, "=codes", COL_PRICE_MUTED},
-  };
-  for (const auto& l : lines) {
-    tft.setTextColor(l.color);
-    tft.setCursor(172, l.y);
-    tft.print(l.text);
-  }
-  tft.setTextSize(1);
 }
 
 static void setup_ui_show_codes(const char* name, const char* password) {

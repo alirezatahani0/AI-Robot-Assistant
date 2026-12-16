@@ -6,7 +6,7 @@ The firmware holds no Wi-Fi name or password. The robot gets them from a phone. 
 
 1. Power on the robot. With no saved Wi-Fi it shows a **QR code** and starts its own hotspot, `EVE-XXXXXX`.
 2. Open the phone's normal **Camera** and point it at the QR code. Tap the "Join network" banner.
-   - No camera prompt? Tap the pad. The screen then shows the hotspot name and password in big letters. Join it by hand in the phone's Wi-Fi settings.
+   - No camera prompt? Tap the pad (the QR screen has no text). The screen then shows the hotspot name and password in big letters. Join it by hand in the phone's Wi-Fi settings.
 3. A setup page opens by itself. If it doesn't, open any website, or go to `http://192.168.4.1`.
 4. Pick your home Wi-Fi, type its password, and tap **Connect**.
 5. The robot shows "WIFI SAVED" and restarts. The bottom line of its screen shows progress: "Phone joined hotspot", "Phone is connected", "Setup page opened".

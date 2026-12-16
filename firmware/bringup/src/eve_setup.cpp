@@ -207,7 +207,7 @@ void eve_setup_run(const EveSetupUi& ui) {
     } else {
       ui.show_qr(qr);
     }
-    if (shown_note) ui.show_note(note_text(shown_note));
+    if (codes_page && shown_note) ui.show_note(note_text(shown_note));  // the QR page shows only the QR
   };
   draw_page();
 
