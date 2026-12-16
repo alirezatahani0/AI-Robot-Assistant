@@ -22,6 +22,9 @@
 #include "face_player.h"  // pre-rendered full-face images and transition animations
 #include "face_test_flow.h"
 #include "eve_link.h"  // robot -> server connection (touch, mic, face, reply audio)
+#include "eve_setup.h"  // first-time Wi-Fi setup from a phone
+#include "eve_setup_codes.h"
+#include <qrcode.h>
 
 // Restored mic path from e4fc674 (level meter tracked speech), plus echo + WAV download.
 
@@ -315,10 +318,10 @@ static void mic_stream_tick() {
   if (produced > 0) eve_link_send_mic(out, (size_t)produced);
 }
 
+static void connect_saved_wifi();
+
 static void wifi_ota_begin() {
-  WiFi.mode(WIFI_STA);
-  WiFi.setHostname(OTA_HOSTNAME);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  connect_saved_wifi();
   const uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 25000) {
     delay(200);
@@ -537,6 +540,85 @@ static void draw_status2(const char* a, const char* b) {
   center_gfx(a, &FreeSansBold18pt7b, H / 2 - 6, COL_FACE);
   center_gfx(b, &FreeSans9pt7b, H / 2 + 28, COL_FACE);
   tft.setFont(nullptr);
+}
+
+// ---- Wi-Fi setup screen: a QR code for the phone, plus the same codes as text ----
+static constexpr int QR_SCALE = 4;   // screen pixels per QR module
+static constexpr int QR_QUIET = 4;   // blank modules around the code
+static constexpr int QR_X = 6;
+
+static void qr_draw_cb(esp_qrcode_handle_t qr) {
+  const int n = esp_qrcode_get_size(qr);
+  const int box = (n + 2 * QR_QUIET) * QR_SCALE;
+  const int by = (H - box) / 2;
+  tft.fillRect(QR_X, by, box, box, 0xFFFF);
+  for (int y = 0; y < n; ++y) {
+    for (int x = 0; x < n; ++x) {
+      if (esp_qrcode_get_module(qr, x, y)) {
+        tft.fillRect(QR_X + (QR_QUIET + x) * QR_SCALE, by + (QR_QUIET + y) * QR_SCALE, QR_SCALE,
+                     QR_SCALE, 0x0000);
+      }
+    }
+  }
+}
+
+static void setup_ui_show_qr(const char* payload, const char* name, const char* password,
+                             const char* pop) {
+  g_face_active = false;
+  tft.fillScreen(COL_BG);
+  esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
+  cfg.display_func = qr_draw_cb;
+  cfg.max_qrcode_version = 6;
+  if (esp_qrcode_generate(&cfg, payload) != ESP_OK) {
+    draw_status2("SETUP ERROR", "restart the robot");
+    return;
+  }
+  const int x0 = 198;
+  tft.setFont(nullptr);
+  tft.setTextSize(1);
+  tft.setTextWrap(false);
+  tft.setTextColor(COL_FACE);
+  tft.setCursor(x0, 14);
+  tft.print("WIFI SETUP");
+  const char* labels[3] = {"Hotspot", "Password", "Code"};
+  const char* values[3] = {name, password, pop};
+  for (int i = 0; i < 3; ++i) {
+    tft.setTextColor(COL_PRICE_MUTED);
+    tft.setCursor(x0, 44 + i * 36);
+    tft.print(labels[i]);
+    tft.setTextColor(0xFFFF);
+    tft.setCursor(x0, 56 + i * 36);
+    tft.print(values[i]);
+  }
+  tft.setTextColor(COL_PRICE_MUTED);
+  tft.setCursor(x0, 168);
+  tft.print("Scan with the");
+  tft.setCursor(x0, 180);
+  tft.print("ESP SoftAP");
+  tft.setCursor(x0, 192);
+  tft.print("Provisioning");
+  tft.setCursor(x0, 204);
+  tft.print("phone app");
+}
+
+static bool setup_ui_pad_down() { return digitalRead(PIN_TOUCH) == HIGH; }
+
+static const EveSetupUi SETUP_UI = {setup_ui_show_qr, draw_status2, setup_ui_pad_down};
+
+// Join the Wi-Fi saved in the robot's flash. With none saved, run the phone setup
+// (it restarts the robot when done). Wi-Fi details never live in the firmware.
+static void connect_saved_wifi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname(OTA_HOSTNAME);
+  if (eve_setup_is_provisioned()) {
+    WiFi.begin();
+    return;
+  }
+#ifdef WIFI_SSID
+  WiFi.begin(WIFI_SSID, WIFI_PASS);  // developer fallback from secrets.h
+#else
+  eve_setup_run(SETUP_UI);  // does not return
+#endif
 }
 
 static void draw_price(const char* title, const char* value) {
@@ -1427,7 +1509,7 @@ void setup() {
 
   // Idle UI is the still face image — never leave a sticky "WIFI connected" screen.
   if (WiFi.status() != WL_CONNECTED) {
-    draw_status2("READY", "no wifi");
+    draw_status2("NO WIFI", "hold the pad 10 s to set up");
   } else {
     face_test_begin();
   }
@@ -1450,6 +1532,15 @@ void loop() {
   // Touch → push-to-talk: tell the server over the link, which streams the robot mic and replies here.
   // Wait until GPIO 4 has stayed idle so a boot-time HIGH cannot arm a turn.
   const bool down = digitalRead(PIN_TOUCH) == HIGH;
+  // Hold the pad for 10 s to forget the Wi-Fi and start setup again.
+  static EveHold wifi_reset_hold;
+  if (touch_ready && eve_hold_update(&wifi_reset_hold, down, millis(), EVE_SETUP_RESET_HOLD_MS)) {
+    draw_status2("WIFI RESET", "restarting");
+    if (g_spk_ok) speaker_beep(300.0f, 300);
+    eve_setup_wipe();
+    delay(1500);
+    ESP.restart();
+  }
   if (!touch_ready) {
     if (down) {
       idle_since = 0;
