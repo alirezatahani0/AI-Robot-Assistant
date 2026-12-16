@@ -73,3 +73,20 @@ The first time each runs, macOS may ask for permission: allow System Events (dar
 | "What's the weather?" | Eve gives the weather for your location. |
 | "Turn off the display" | The Mac display sleeps. |
 | "Lock my Mac" | The Mac locks. Try this one last. |
+
+## Batch 6: web and music
+
+Music control works with the Music app. Put a song in your library first.
+
+| Say | Expect |
+| --- | --- |
+| "Open maps" | Apple Maps opens in the browser. |
+| "Search the web for desk robot" | A Google search opens. |
+| "Open https example dot com" | The browser opens example.com. |
+| "What page do I have open?" | With Safari or Chrome open, Eve says the page title and address. |
+| "Play some music" | The Music app starts playing. |
+| "What's playing?" | Eve says the song and artist. |
+| "Next song" / "Previous song" | The track changes. |
+| "Pause the music" | Music pauses. |
+| "Play my playlist Chill Mix" (use one of your playlists) | That playlist plays. |
+| "Play my playlist Banana" | Eve says she could not play it. |

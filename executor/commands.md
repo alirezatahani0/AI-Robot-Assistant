@@ -85,6 +85,21 @@ macOS has no direct switch for Do Not Disturb, so Focus needs two Shortcuts you 
 
 Brightness is not included. macOS has no built-in way to set it from a script.
 
+## Web and music
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Open a URL | `OPEN_URL <url>` | Opens the address in the default browser. | A plain `https://` address |
+| Search the web | `SEARCH_WEB <words>` | Opens a Google search. | Plain words |
+| Open a site | `OPEN_SITE <name>` | Opens a known site. | `calendar`, `mail`, `maps`, `news`, or `weather` |
+| Read the browser tab | `GET_TAB` | Returns the title and address of the front Safari or Chrome tab. | None |
+| Play, pause | `PLAY_MEDIA`, `PAUSE_MEDIA` | Controls the Music app. | None |
+| Skip | `NEXT_TRACK`, `PREVIOUS_TRACK` | Changes track in the Music app. | None |
+| Play a playlist | `PLAY_PLAYLIST <name>` | Plays that Music playlist. | Exact playlist name |
+| What is playing | `GET_NOW_PLAYING` | Returns the track and artist, or that nothing is playing. | None |
+
+Media control covers the Music app only. Spotify is not included.
+
 ## Additional commands
 
 These actions are defined here and are not implemented in the helper yet.
@@ -136,7 +151,7 @@ An unknown command, a wrong parameter, or extra words outside this list are reje
 
 The Mac helper and the Eve server share a token from `executor/config.json`. The helper sends that token after it connects. The server drops the connection when the token is missing or wrong. Command requests to the server also need the Eve session header.
 
-Only the starting commands are accepted. App names may use letters, numbers, spaces, and a few simple marks. Reminder text and calendar event titles follow the same idea. Paths, shell marks, and oversized text are rejected. URL commands are not accepted.
+Only the commands listed in this file are accepted. App names may use letters, numbers, spaces, and a few simple marks. Reminder text and calendar event titles follow the same idea. Paths, shell marks, and oversized text are rejected. `OPEN_URL` accepts only plain `https://` addresses: no user name or password, no spaces or shell marks, and at most 200 characters.
 
 The helper connects with WSS on the local executor port. A self-signed certificate encrypts the command and result traffic. Encryption does not replace the token check. A plain `ws://` connection is refused. A command sent before the token check is dropped.
 

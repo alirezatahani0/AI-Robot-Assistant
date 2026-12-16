@@ -48,7 +48,7 @@ class ExecutorSecurityTests(unittest.TestCase):
             parse_command("SET_REMINDER " + ("tea " * 80))
 
     def test_rejects_unknown_commands(self):
-        for line in ("OPEN_URL https://example.com", "RM_RF", "open_calendar", "SHELL id"):
+        for line in ("OPEN_FILE /etc/passwd", "RM_RF", "open_calendar", "SHELL id"):
             with self.subTest(line=line):
                 with self.assertRaises(CommandError):
                     parse_command(line)

@@ -54,14 +54,14 @@ describe("Mac voice commands", () => {
 
   it("rejects a command the helper is not allowed to run", async () => {
     let called = false;
-    const result = await applyMacCommand("OPEN_URL https://example.com", async () => {
+    const result = await applyMacCommand("OPEN_FILE /etc/passwd", async () => {
       called = true;
       return { ok: true, status: "opened" };
     });
     expect(called).toBe(false);
     expect(result.ok).toBe(false);
     expect(result.status).toMatch(/rejected/i);
-    expect(validateExecutorCommand("OPEN_URL https://example.com")).toBeNull();
+    expect(validateExecutorCommand("OPEN_FILE /etc/passwd")).toBeNull();
   });
 
   it("returns the helper failure when Calendar does not open", async () => {

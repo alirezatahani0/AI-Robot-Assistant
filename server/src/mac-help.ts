@@ -33,6 +33,16 @@ export const MAC_SYNTAX: string[] = [
   "GET_WIFI",
   "GET_TIME",
   "GET_WEATHER",
+  "OPEN_URL <https address>",
+  "SEARCH_WEB <words>",
+  "OPEN_SITE <calendar|mail|maps|news|weather>",
+  "GET_TAB",
+  "PLAY_MEDIA",
+  "PAUSE_MEDIA",
+  "NEXT_TRACK",
+  "PREVIOUS_TRACK",
+  "PLAY_PLAYLIST <name>",
+  "GET_NOW_PLAYING",
 ];
 
 export const MAC_RULES: string[] = [
@@ -46,4 +56,6 @@ export const MAC_RULES: string[] = [
   "To make a note, call CREATE_NOTE with a short title and the text. To add to an existing note, call APPEND_NOTE with its exact title. To read one aloud, call READ_NOTE. To find notes, call SEARCH_NOTES with a word from the title. Notes accept plain words only, with no angle brackets or slashes.",
   "For the Mac's own volume use SET_VOLUME with a whole number from 0 to 100, and MUTE on or off. These change the Mac speakers, not your own voice volume. For appearance use SET_DARKMODE on or off, or TOGGLE_DARKMODE. LOCK_SCREEN and SLEEP_DISPLAY lock or darken the Mac. Only lock the screen when the user clearly asks.",
   "GET_BATTERY, GET_WIFI, GET_TIME, and GET_WEATHER return information. Say the result in one short natural sentence. GET_WEATHER looks up the weather for the place this Mac is in.",
+  "To open a web page, use OPEN_URL with a full https address, SEARCH_WEB with search words, or OPEN_SITE for a well known site. GET_TAB tells you the title and address of the page the user has open in Safari or Chrome.",
+  "For music, use PLAY_MEDIA, PAUSE_MEDIA, NEXT_TRACK, PREVIOUS_TRACK, PLAY_PLAYLIST with a playlist name, and GET_NOW_PLAYING to say what is playing. These control the Music app on the Mac.",
 ];

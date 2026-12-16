@@ -172,3 +172,26 @@ ACTIONS.GET_BATTERY = { takesArgs: false, parse: noArgs };
 ACTIONS.GET_WIFI = { takesArgs: false, parse: noArgs };
 ACTIONS.GET_TIME = { takesArgs: false, parse: noArgs };
 ACTIONS.GET_WEATHER = { takesArgs: false, timeoutMs: 15_000, parse: noArgs };
+
+const URL_PATTERN =
+  /^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]{0,120}(?::\d{2,5})?(?:\/[A-Za-z0-9._~%/?=&#+:,-]{0,150})?$/;
+const SITES = ["calendar", "mail", "maps", "news", "weather"];
+
+ACTIONS.OPEN_URL = {
+  takesArgs: true,
+  parse(body) {
+    const url = body.trim();
+    if (url.length > 200 || !URL_PATTERN.test(url) || url.split("?", 1)[0].includes("..")) return null;
+    return url;
+  },
+};
+ACTIONS.SEARCH_WEB = { takesArgs: true, parse: (body) => plainText(body) };
+ACTIONS.OPEN_SITE = { takesArgs: true, parse: (body) => (SITES.includes(body.trim()) ? body.trim() : null) };
+ACTIONS.GET_TAB = { takesArgs: false, timeoutMs: 15_000, parse: noArgs };
+
+ACTIONS.PLAY_MEDIA = { takesArgs: false, parse: noArgs };
+ACTIONS.PAUSE_MEDIA = { takesArgs: false, parse: noArgs };
+ACTIONS.NEXT_TRACK = { takesArgs: false, parse: noArgs };
+ACTIONS.PREVIOUS_TRACK = { takesArgs: false, parse: noArgs };
+ACTIONS.PLAY_PLAYLIST = { takesArgs: true, parse: (body) => plainText(body, SHORT_NAME) };
+ACTIONS.GET_NOW_PLAYING = { takesArgs: false, parse: noArgs };

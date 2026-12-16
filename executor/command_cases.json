@@ -131,6 +131,54 @@
   [
    "SET_DARKMODE off",
    "SET_DARKMODE off"
+  ],
+  [
+   "OPEN_URL https://example.com",
+   "OPEN_URL https://example.com"
+  ],
+  [
+   "OPEN_URL https://en.wikipedia.org/wiki/Robot?x=1#top",
+   "OPEN_URL https://en.wikipedia.org/wiki/Robot?x=1#top"
+  ],
+  [
+   "SEARCH_WEB desk robot",
+   "SEARCH_WEB desk robot"
+  ],
+  [
+   "OPEN_SITE maps",
+   "OPEN_SITE maps"
+  ],
+  [
+   "OPEN_SITE news",
+   "OPEN_SITE news"
+  ],
+  [
+   "GET_TAB",
+   "GET_TAB"
+  ],
+  [
+   "PLAY_MEDIA",
+   "PLAY_MEDIA"
+  ],
+  [
+   "PAUSE_MEDIA",
+   "PAUSE_MEDIA"
+  ],
+  [
+   "NEXT_TRACK",
+   "NEXT_TRACK"
+  ],
+  [
+   "PREVIOUS_TRACK",
+   "PREVIOUS_TRACK"
+  ],
+  [
+   "PLAY_PLAYLIST Chill Mix",
+   "PLAY_PLAYLIST Chill Mix"
+  ],
+  [
+   "GET_NOW_PLAYING",
+   "GET_NOW_PLAYING"
   ]
  ],
  "invalid": [
@@ -200,6 +248,32 @@
   "MUTE yes",
   "SET_DARKMODE",
   "SET_DARKMODE auto",
-  "lock_screen"
+  "lock_screen",
+  "OPEN_URL",
+  "OPEN_URL http://example.com",
+  "OPEN_URL file:///etc/passwd",
+  "OPEN_URL javascript:alert(1)",
+  "OPEN_URL https://example.com;id",
+  "OPEN_URL https://user:pw@example.com",
+  "OPEN_URL https://example.com/a b",
+  "OPEN_URL https://example.com/../../etc",
+  "OPEN_URL https://exa$mple.com",
+  "OPEN_URL ftp://example.com",
+  "OPEN_URL https://",
+  "OPEN_URL https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "SEARCH_WEB",
+  "SEARCH_WEB a/b",
+  "SEARCH_WEB $(id)",
+  "OPEN_SITE",
+  "OPEN_SITE bank",
+  "OPEN_SITE Maps",
+  "GET_TAB now",
+  "PLAY_MEDIA now",
+  "PAUSE_MEDIA x",
+  "NEXT_TRACK 2",
+  "PREVIOUS_TRACK x",
+  "PLAY_PLAYLIST",
+  "PLAY_PLAYLIST ../x",
+  "GET_NOW_PLAYING x"
  ]
 }

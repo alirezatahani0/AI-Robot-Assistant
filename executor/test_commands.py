@@ -21,7 +21,7 @@ class ParseCommandTests(unittest.TestCase):
         self.assertEqual(parse_command("SET_REMINDER Buy tea"), ("SET_REMINDER", "Buy tea"))
 
     def test_rejects_lowercase_and_unknown_commands(self):
-        for line in ("open_calendar", "OPEN_URL https://example.com", "OPEN_CALENDAR now", ""):
+        for line in ("open_calendar", "OPEN_FILE /etc/passwd", "OPEN_CALENDAR now", ""):
             with self.assertRaises(CommandError):
                 parse_command(line)
 
