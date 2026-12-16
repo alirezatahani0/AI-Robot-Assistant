@@ -71,6 +71,66 @@
   [
    "SEARCH_NOTES milk",
    "SEARCH_NOTES milk"
+  ],
+  [
+   "TOGGLE_DARKMODE",
+   "TOGGLE_DARKMODE"
+  ],
+  [
+   "LOCK_SCREEN",
+   "LOCK_SCREEN"
+  ],
+  [
+   "SLEEP_DISPLAY",
+   "SLEEP_DISPLAY"
+  ],
+  [
+   "TAKE_SCREENSHOT",
+   "TAKE_SCREENSHOT"
+  ],
+  [
+   "GET_BATTERY",
+   "GET_BATTERY"
+  ],
+  [
+   "GET_WIFI",
+   "GET_WIFI"
+  ],
+  [
+   "GET_TIME",
+   "GET_TIME"
+  ],
+  [
+   "GET_WEATHER",
+   "GET_WEATHER"
+  ],
+  [
+   "SET_VOLUME 40",
+   "SET_VOLUME 40"
+  ],
+  [
+   "SET_VOLUME 0",
+   "SET_VOLUME 0"
+  ],
+  [
+   "SET_VOLUME 100",
+   "SET_VOLUME 100"
+  ],
+  [
+   "MUTE on",
+   "MUTE on"
+  ],
+  [
+   "MUTE off",
+   "MUTE off"
+  ],
+  [
+   "SET_DARKMODE on",
+   "SET_DARKMODE on"
+  ],
+  [
+   "SET_DARKMODE off",
+   "SET_DARKMODE off"
   ]
  ],
  "invalid": [
@@ -121,6 +181,25 @@
   "READ_NOTE",
   "READ_NOTE ../../etc/passwd",
   "SEARCH_NOTES",
-  "SEARCH_NOTES a; id"
+  "SEARCH_NOTES a; id",
+  "TOGGLE_DARKMODE now",
+  "LOCK_SCREEN now",
+  "SLEEP_DISPLAY now",
+  "TAKE_SCREENSHOT now",
+  "GET_BATTERY now",
+  "GET_WIFI now",
+  "GET_TIME now",
+  "GET_WEATHER now",
+  "SET_VOLUME",
+  "SET_VOLUME 101",
+  "SET_VOLUME -5",
+  "SET_VOLUME loud",
+  "SET_VOLUME 40; id",
+  "SET_VOLUME 4.5",
+  "MUTE",
+  "MUTE yes",
+  "SET_DARKMODE",
+  "SET_DARKMODE auto",
+  "lock_screen"
  ]
 }

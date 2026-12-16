@@ -152,3 +152,23 @@ ACTIONS.CREATE_NOTE = { takesArgs: true, parse: titleAndText };
 ACTIONS.APPEND_NOTE = { takesArgs: true, parse: titleAndText };
 ACTIONS.READ_NOTE = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body) };
 ACTIONS.SEARCH_NOTES = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body) };
+
+const onOff = (body: string): string | null => (body === "on" || body === "off" ? body : null);
+
+ACTIONS.SET_VOLUME = {
+  takesArgs: true,
+  parse(body) {
+    const level = wholeNumber(body, 0, 100);
+    return level === null ? null : String(level);
+  },
+};
+ACTIONS.MUTE = { takesArgs: true, parse: onOff };
+ACTIONS.SET_DARKMODE = { takesArgs: true, parse: onOff };
+ACTIONS.TOGGLE_DARKMODE = { takesArgs: false, parse: noArgs };
+ACTIONS.LOCK_SCREEN = { takesArgs: false, parse: noArgs };
+ACTIONS.SLEEP_DISPLAY = { takesArgs: false, parse: noArgs };
+ACTIONS.TAKE_SCREENSHOT = { takesArgs: false, timeoutMs: 15_000, parse: noArgs };
+ACTIONS.GET_BATTERY = { takesArgs: false, parse: noArgs };
+ACTIONS.GET_WIFI = { takesArgs: false, parse: noArgs };
+ACTIONS.GET_TIME = { takesArgs: false, parse: noArgs };
+ACTIONS.GET_WEATHER = { takesArgs: false, timeoutMs: 15_000, parse: noArgs };

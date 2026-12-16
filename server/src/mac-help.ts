@@ -22,6 +22,17 @@ export const MAC_SYNTAX: string[] = [
   "APPEND_NOTE <title> | <text>",
   "READ_NOTE <title>",
   "SEARCH_NOTES <words>",
+  "SET_VOLUME <0-100>",
+  "MUTE <on|off>",
+  "SET_DARKMODE <on|off>",
+  "TOGGLE_DARKMODE",
+  "LOCK_SCREEN",
+  "SLEEP_DISPLAY",
+  "TAKE_SCREENSHOT",
+  "GET_BATTERY",
+  "GET_WIFI",
+  "GET_TIME",
+  "GET_WEATHER",
 ];
 
 export const MAC_RULES: string[] = [
@@ -33,4 +44,6 @@ export const MAC_RULES: string[] = [
   "To find when the user is free, call FIND_FREE_TIME with the window to search and the length in minutes, then offer the first slots.",
   "To read open reminders, call LIST_REMINDERS.",
   "To make a note, call CREATE_NOTE with a short title and the text. To add to an existing note, call APPEND_NOTE with its exact title. To read one aloud, call READ_NOTE. To find notes, call SEARCH_NOTES with a word from the title. Notes accept plain words only, with no angle brackets or slashes.",
+  "For the Mac's own volume use SET_VOLUME with a whole number from 0 to 100, and MUTE on or off. These change the Mac speakers, not your own voice volume. For appearance use SET_DARKMODE on or off, or TOGGLE_DARKMODE. LOCK_SCREEN and SLEEP_DISPLAY lock or darken the Mac. Only lock the screen when the user clearly asks.",
+  "GET_BATTERY, GET_WIFI, GET_TIME, and GET_WEATHER return information. Say the result in one short natural sentence. GET_WEATHER looks up the weather for the place this Mac is in.",
 ];

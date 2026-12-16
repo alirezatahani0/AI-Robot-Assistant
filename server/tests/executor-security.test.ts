@@ -123,7 +123,8 @@ describe("executor security", () => {
       "OPEN_URL https://example.com;id",
       "OPEN_APP " + "A".repeat(65),
       "SET_REMINDER " + "tea ".repeat(80),
-      "LOCK_SCREEN",
+      "LOCK_SCREEN now; id",
+      "WIPE_DISK",
       "SHELL id",
     ];
     for (const command of payloads) {

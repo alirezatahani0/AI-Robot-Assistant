@@ -55,3 +55,21 @@ Focus needs a one-time setup. In the Shortcuts app, create two Shortcuts: `Eve F
 | "Read me my Shopping note" | Eve reads the note aloud. |
 | "Do I have any notes about shopping?" | Eve names the matching notes. |
 | "Read my note called Banana" | Eve says there is no such note. |
+
+## Batch 5: Mac settings and status
+
+The first time each runs, macOS may ask for permission: allow System Events (dark mode), Accessibility (lock screen), and Screen Recording (screenshot) for the app that runs the executor (Terminal or Eve Executor).
+
+| Say | Expect |
+| --- | --- |
+| "Set the Mac volume to 30" | The Mac volume drops to 30. |
+| "Mute my Mac" / "Unmute my Mac" | The Mac mutes and unmutes. |
+| "Turn on dark mode" / "Turn off dark mode" | The Mac appearance changes. |
+| "Switch dark mode" | The appearance flips and Eve says the new state. |
+| "Take a screenshot" | A PNG named "Eve screenshot ..." appears on the Desktop. |
+| "How much battery do I have?" | Eve gives the percent and charging state. |
+| "Is my Wi-Fi on?" | Eve says on and connected. |
+| "What time is it?" | Eve says the local time. |
+| "What's the weather?" | Eve gives the weather for your location. |
+| "Turn off the display" | The Mac display sleeps. |
+| "Lock my Mac" | The Mac locks. Try this one last. |

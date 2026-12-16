@@ -67,6 +67,24 @@ macOS has no direct switch for Do Not Disturb, so Focus needs two Shortcuts you 
 | Read a note | `READ_NOTE <title>` | Returns the first 500 characters of the note. | Exact title |
 | Search notes | `SEARCH_NOTES <words>` | Returns up to 10 note titles containing the words. | Searches titles only |
 
+## Mac settings and status
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Set volume | `SET_VOLUME <level>` | Sets the Mac output volume. | `level`: 0 to 100 |
+| Mute | `MUTE <on\|off>` | Mutes or unmutes the Mac. | `on` or `off` |
+| Dark mode | `SET_DARKMODE <on\|off>` | Turns dark mode on or off. Needs System Events control in Privacy settings. | `on` or `off` |
+| Toggle dark mode | `TOGGLE_DARKMODE` | Switches dark mode and returns the new state. | None |
+| Lock screen | `LOCK_SCREEN` | Locks the Mac (Control+Command+Q). Needs Accessibility control for the app running the executor. | None |
+| Sleep display | `SLEEP_DISPLAY` | Turns the display off. | None |
+| Screenshot | `TAKE_SCREENSHOT` | Saves a PNG on the Desktop. Needs Screen Recording permission. | None |
+| Battery | `GET_BATTERY` | Returns the charge and whether it is charging. | None |
+| Wi-Fi | `GET_WIFI` | Returns whether Wi-Fi is on and connected. macOS hides the network name from scripts. | None |
+| Time | `GET_TIME` | Returns the local time and date. | None |
+| Weather | `GET_WEATHER` | Returns the weather for where this Mac is, from wttr.in (one web request, located by IP address). | None |
+
+Brightness is not included. macOS has no built-in way to set it from a script.
+
 ## Additional commands
 
 These actions are defined here and are not implemented in the helper yet.
