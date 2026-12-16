@@ -1,0 +1,516 @@
+{
+  "rate": 24000,
+  "phrases": [
+    {
+      "id": "welcome_1",
+      "category": "welcome",
+      "lang": "en",
+      "text": "Hi, I'm Eve. Ready when you are.",
+      "file": "en/welcome_1.wav"
+    },
+    {
+      "id": "welcome_2",
+      "category": "welcome",
+      "lang": "en",
+      "text": "Hello! Eve here. Touch me when you want to talk.",
+      "file": "en/welcome_2.wav"
+    },
+    {
+      "id": "welcome_3",
+      "category": "welcome",
+      "lang": "en",
+      "text": "Good to see you. Let's get going.",
+      "file": "en/welcome_3.wav"
+    },
+    {
+      "id": "welcome_1",
+      "category": "welcome",
+      "lang": "fa",
+      "text": "سلام، من ایو هستم. هر وقت آماده بودی بگو.",
+      "file": "fa/welcome_1.wav"
+    },
+    {
+      "id": "welcome_2",
+      "category": "welcome",
+      "lang": "fa",
+      "text": "سلام! ایو اینجاست. برای صحبت کردن بهم دست بزن.",
+      "file": "fa/welcome_2.wav"
+    },
+    {
+      "id": "connected_1",
+      "category": "connected",
+      "lang": "en",
+      "text": "I'm back online.",
+      "file": "en/connected_1.wav"
+    },
+    {
+      "id": "connected_2",
+      "category": "connected",
+      "lang": "en",
+      "text": "Connected. All good.",
+      "file": "en/connected_2.wav"
+    },
+    {
+      "id": "connected_3",
+      "category": "connected",
+      "lang": "en",
+      "text": "And we're live again.",
+      "file": "en/connected_3.wav"
+    },
+    {
+      "id": "connected_1",
+      "category": "connected",
+      "lang": "fa",
+      "text": "دوباره آنلاین شدم.",
+      "file": "fa/connected_1.wav"
+    },
+    {
+      "id": "connected_2",
+      "category": "connected",
+      "lang": "fa",
+      "text": "وصل شدم. همه چیز خوبه.",
+      "file": "fa/connected_2.wav"
+    },
+    {
+      "id": "wifi_connected_1",
+      "category": "wifi_connected",
+      "lang": "en",
+      "text": "Wi-Fi connected.",
+      "file": "en/wifi_connected_1.wav"
+    },
+    {
+      "id": "wifi_connected_2",
+      "category": "wifi_connected",
+      "lang": "en",
+      "text": "I'm on the network now.",
+      "file": "en/wifi_connected_2.wav"
+    },
+    {
+      "id": "wifi_connected_1",
+      "category": "wifi_connected",
+      "lang": "fa",
+      "text": "به وای‌فای وصل شدم.",
+      "file": "fa/wifi_connected_1.wav"
+    },
+    {
+      "id": "wifi_connected_2",
+      "category": "wifi_connected",
+      "lang": "fa",
+      "text": "الان روی شبکه هستم.",
+      "file": "fa/wifi_connected_2.wav"
+    },
+    {
+      "id": "wifi_lost_1",
+      "category": "wifi_lost",
+      "lang": "en",
+      "text": "I lost the Wi-Fi. Trying again.",
+      "file": "en/wifi_lost_1.wav"
+    },
+    {
+      "id": "wifi_lost_2",
+      "category": "wifi_lost",
+      "lang": "en",
+      "text": "The Wi-Fi dropped. Give me a moment.",
+      "file": "en/wifi_lost_2.wav"
+    },
+    {
+      "id": "wifi_lost_1",
+      "category": "wifi_lost",
+      "lang": "fa",
+      "text": "وای‌فای قطع شد. دوباره تلاش می‌کنم.",
+      "file": "fa/wifi_lost_1.wav"
+    },
+    {
+      "id": "wifi_lost_2",
+      "category": "wifi_lost",
+      "lang": "fa",
+      "text": "وای‌فای رفت. یه لحظه صبر کن.",
+      "file": "fa/wifi_lost_2.wav"
+    },
+    {
+      "id": "server_lost_1",
+      "category": "server_lost",
+      "lang": "en",
+      "text": "I can't reach my brain right now. I'll keep trying.",
+      "file": "en/server_lost_1.wav"
+    },
+    {
+      "id": "server_lost_2",
+      "category": "server_lost",
+      "lang": "en",
+      "text": "I lost the link to the server. Trying again.",
+      "file": "en/server_lost_2.wav"
+    },
+    {
+      "id": "server_lost_1",
+      "category": "server_lost",
+      "lang": "fa",
+      "text": "الان به مغزم دسترسی ندارم. دوباره تلاش می‌کنم.",
+      "file": "fa/server_lost_1.wav"
+    },
+    {
+      "id": "server_lost_2",
+      "category": "server_lost",
+      "lang": "fa",
+      "text": "ارتباطم با سرور قطع شد. دوباره امتحان می‌کنم.",
+      "file": "fa/server_lost_2.wav"
+    },
+    {
+      "id": "thinking_1",
+      "category": "thinking",
+      "lang": "en",
+      "text": "Hmm...",
+      "file": "en/thinking_1.wav"
+    },
+    {
+      "id": "thinking_2",
+      "category": "thinking",
+      "lang": "en",
+      "text": "Let me see...",
+      "file": "en/thinking_2.wav"
+    },
+    {
+      "id": "thinking_3",
+      "category": "thinking",
+      "lang": "en",
+      "text": "One moment.",
+      "file": "en/thinking_3.wav"
+    },
+    {
+      "id": "thinking_4",
+      "category": "thinking",
+      "lang": "en",
+      "text": "Let me think.",
+      "file": "en/thinking_4.wav"
+    },
+    {
+      "id": "thinking_5",
+      "category": "thinking",
+      "lang": "en",
+      "text": "Good question...",
+      "file": "en/thinking_5.wav"
+    },
+    {
+      "id": "thinking_6",
+      "category": "thinking",
+      "lang": "en",
+      "text": "Okay, checking.",
+      "file": "en/thinking_6.wav"
+    },
+    {
+      "id": "thinking_7",
+      "category": "thinking",
+      "lang": "en",
+      "text": "Mm-hm, give me a second.",
+      "file": "en/thinking_7.wav"
+    },
+    {
+      "id": "thinking_8",
+      "category": "thinking",
+      "lang": "en",
+      "text": "Hang on, I'm on it.",
+      "file": "en/thinking_8.wav"
+    },
+    {
+      "id": "thinking_1",
+      "category": "thinking",
+      "lang": "fa",
+      "text": "هوم...",
+      "file": "fa/thinking_1.wav"
+    },
+    {
+      "id": "thinking_2",
+      "category": "thinking",
+      "lang": "fa",
+      "text": "ببینم...",
+      "file": "fa/thinking_2.wav"
+    },
+    {
+      "id": "thinking_3",
+      "category": "thinking",
+      "lang": "fa",
+      "text": "یه لحظه.",
+      "file": "fa/thinking_3.wav"
+    },
+    {
+      "id": "thinking_4",
+      "category": "thinking",
+      "lang": "fa",
+      "text": "بذار فکر کنم.",
+      "file": "fa/thinking_4.wav"
+    },
+    {
+      "id": "thinking_5",
+      "category": "thinking",
+      "lang": "fa",
+      "text": "سؤال خوبیه...",
+      "file": "fa/thinking_5.wav"
+    },
+    {
+      "id": "thinking_6",
+      "category": "thinking",
+      "lang": "fa",
+      "text": "باشه، دارم چک می‌کنم.",
+      "file": "fa/thinking_6.wav"
+    },
+    {
+      "id": "thinking_7",
+      "category": "thinking",
+      "lang": "fa",
+      "text": "یه ثانیه صبر کن.",
+      "file": "fa/thinking_7.wav"
+    },
+    {
+      "id": "busy_1",
+      "category": "busy",
+      "lang": "en",
+      "text": "I'm still thinking, hold on.",
+      "file": "en/busy_1.wav"
+    },
+    {
+      "id": "busy_2",
+      "category": "busy",
+      "lang": "en",
+      "text": "Almost there.",
+      "file": "en/busy_2.wav"
+    },
+    {
+      "id": "busy_1",
+      "category": "busy",
+      "lang": "fa",
+      "text": "هنوز دارم فکر می‌کنم، یه لحظه.",
+      "file": "fa/busy_1.wav"
+    },
+    {
+      "id": "busy_2",
+      "category": "busy",
+      "lang": "fa",
+      "text": "تقریباً تموم شد.",
+      "file": "fa/busy_2.wav"
+    },
+    {
+      "id": "ack_1",
+      "category": "ack",
+      "lang": "en",
+      "text": "Done.",
+      "file": "en/ack_1.wav"
+    },
+    {
+      "id": "ack_2",
+      "category": "ack",
+      "lang": "en",
+      "text": "Okay!",
+      "file": "en/ack_2.wav"
+    },
+    {
+      "id": "ack_3",
+      "category": "ack",
+      "lang": "en",
+      "text": "Got it.",
+      "file": "en/ack_3.wav"
+    },
+    {
+      "id": "ack_4",
+      "category": "ack",
+      "lang": "en",
+      "text": "Sure thing.",
+      "file": "en/ack_4.wav"
+    },
+    {
+      "id": "ack_1",
+      "category": "ack",
+      "lang": "fa",
+      "text": "انجام شد.",
+      "file": "fa/ack_1.wav"
+    },
+    {
+      "id": "ack_2",
+      "category": "ack",
+      "lang": "fa",
+      "text": "باشه!",
+      "file": "fa/ack_2.wav"
+    },
+    {
+      "id": "ack_3",
+      "category": "ack",
+      "lang": "fa",
+      "text": "فهمیدم.",
+      "file": "fa/ack_3.wav"
+    },
+    {
+      "id": "ack_4",
+      "category": "ack",
+      "lang": "fa",
+      "text": "حتماً.",
+      "file": "fa/ack_4.wav"
+    },
+    {
+      "id": "didnt_hear_1",
+      "category": "didnt_hear",
+      "lang": "en",
+      "text": "I didn't catch that. Touch me and try again.",
+      "file": "en/didnt_hear_1.wav"
+    },
+    {
+      "id": "didnt_hear_2",
+      "category": "didnt_hear",
+      "lang": "en",
+      "text": "Sorry, I didn't hear anything. Try once more.",
+      "file": "en/didnt_hear_2.wav"
+    },
+    {
+      "id": "didnt_hear_1",
+      "category": "didnt_hear",
+      "lang": "fa",
+      "text": "متوجه نشدم. دوباره بهم دست بزن و بگو.",
+      "file": "fa/didnt_hear_1.wav"
+    },
+    {
+      "id": "didnt_hear_2",
+      "category": "didnt_hear",
+      "lang": "fa",
+      "text": "ببخشید، چیزی نشنیدم. یه بار دیگه امتحان کن.",
+      "file": "fa/didnt_hear_2.wav"
+    },
+    {
+      "id": "error_generic_1",
+      "category": "error_generic",
+      "lang": "en",
+      "text": "Oops, something went wrong. Please try again.",
+      "file": "en/error_generic_1.wav"
+    },
+    {
+      "id": "error_generic_2",
+      "category": "error_generic",
+      "lang": "en",
+      "text": "That didn't work. Try again in a moment.",
+      "file": "en/error_generic_2.wav"
+    },
+    {
+      "id": "error_generic_1",
+      "category": "error_generic",
+      "lang": "fa",
+      "text": "ای وای، یه مشکلی پیش اومد. لطفاً دوباره امتحان کن.",
+      "file": "fa/error_generic_1.wav"
+    },
+    {
+      "id": "error_generic_2",
+      "category": "error_generic",
+      "lang": "fa",
+      "text": "نشد. یه کم دیگه دوباره امتحان کن.",
+      "file": "fa/error_generic_2.wav"
+    },
+    {
+      "id": "error_api_1",
+      "category": "error_api",
+      "lang": "en",
+      "text": "My thinking service isn't answering. Give me a moment.",
+      "file": "en/error_api_1.wav"
+    },
+    {
+      "id": "error_api_2",
+      "category": "error_api",
+      "lang": "en",
+      "text": "I can't get an answer right now. Try again soon.",
+      "file": "en/error_api_2.wav"
+    },
+    {
+      "id": "error_api_1",
+      "category": "error_api",
+      "lang": "fa",
+      "text": "سرویس فکر کردنم جواب نمی‌ده. یه لحظه صبر کن.",
+      "file": "fa/error_api_1.wav"
+    },
+    {
+      "id": "error_api_2",
+      "category": "error_api",
+      "lang": "fa",
+      "text": "الان جوابی نمی‌گیرم. کمی بعد دوباره امتحان کن.",
+      "file": "fa/error_api_2.wav"
+    },
+    {
+      "id": "error_no_internet_1",
+      "category": "error_no_internet",
+      "lang": "en",
+      "text": "I can't reach the internet.",
+      "file": "en/error_no_internet_1.wav"
+    },
+    {
+      "id": "error_no_internet_2",
+      "category": "error_no_internet",
+      "lang": "en",
+      "text": "No internet right now. I'll keep checking.",
+      "file": "en/error_no_internet_2.wav"
+    },
+    {
+      "id": "error_no_internet_1",
+      "category": "error_no_internet",
+      "lang": "fa",
+      "text": "به اینترنت دسترسی ندارم.",
+      "file": "fa/error_no_internet_1.wav"
+    },
+    {
+      "id": "error_no_internet_2",
+      "category": "error_no_internet",
+      "lang": "fa",
+      "text": "الان اینترنت ندارم. دوباره چک می‌کنم.",
+      "file": "fa/error_no_internet_2.wav"
+    },
+    {
+      "id": "mac_offline_1",
+      "category": "mac_offline",
+      "lang": "en",
+      "text": "I can't reach your Mac helper right now.",
+      "file": "en/mac_offline_1.wav"
+    },
+    {
+      "id": "mac_offline_2",
+      "category": "mac_offline",
+      "lang": "en",
+      "text": "The Mac helper is offline. Start it and ask again.",
+      "file": "en/mac_offline_2.wav"
+    },
+    {
+      "id": "mac_offline_1",
+      "category": "mac_offline",
+      "lang": "fa",
+      "text": "الان به دستیار مک دسترسی ندارم.",
+      "file": "fa/mac_offline_1.wav"
+    },
+    {
+      "id": "mac_offline_2",
+      "category": "mac_offline",
+      "lang": "fa",
+      "text": "دستیار مک آفلاینه. روشنش کن و دوباره بگو.",
+      "file": "fa/mac_offline_2.wav"
+    },
+    {
+      "id": "sleep_1",
+      "category": "sleep",
+      "lang": "en",
+      "text": "Going to sleep. Touch me when you need me.",
+      "file": "en/sleep_1.wav"
+    },
+    {
+      "id": "sleep_2",
+      "category": "sleep",
+      "lang": "en",
+      "text": "Nap time. Touch me to wake me up.",
+      "file": "en/sleep_2.wav"
+    },
+    {
+      "id": "sleep_1",
+      "category": "sleep",
+      "lang": "fa",
+      "text": "می‌رم بخوابم. هر وقت لازم شدم بهم دست بزن.",
+      "file": "fa/sleep_1.wav"
+    },
+    {
+      "id": "sleep_2",
+      "category": "sleep",
+      "lang": "fa",
+      "text": "وقت خوابه. برای بیدار شدن بهم دست بزن.",
+      "file": "fa/sleep_2.wav"
+    }
+  ]
+}

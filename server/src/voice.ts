@@ -9,6 +9,8 @@ import type { RobotHub } from "./robot-hub.js";
 import { compileCoachContext } from "./coach/context.js";
 import { soundPcm24 } from "./coach/sounds.js";
 import type { CoachStore } from "./coach/store.js";
+import type { PhraseLibrary } from "./phrases/library.js";
+import { PhraseSpeaker, errorCategory } from "./phrases/speaker.js";
 import { Announcer, startProactive, type Announcement } from "./coach/proactive.js";
 
 export type VoiceRuntime = {
@@ -23,7 +25,7 @@ export function startVoiceLoop(
   onVoice?: (voice: string) => void,
   instructionLog?: InstructionLog,
   runMacCommand?: (command: string) => Promise<ExecutorResult>,
-  extras: { coach?: CoachStore } = {},
+  extras: { coach?: CoachStore; phrases?: PhraseLibrary } = {},
 ): VoiceRuntime {
   const coach = extras.coach;
   const coachText = () => (coach ? compileCoachContext(coach, new Date()) : "");
@@ -33,8 +35,20 @@ export function startVoiceLoop(
   const announcer = new Announcer();
   const proactive = coach ? startProactive({ coach, announcer, runCommand: runMacCommand }) : null;
 
+  const speaker = extras.phrases?.size() ? new PhraseSpeaker(extras.phrases, robot) : null;
+  const lastLanguageSample = () => coach?.snapshot().lastReply ?? null;
   let voice = "idle";
   let stopped = false;
+  let everConnected = false;
+  robot.onConnected(() => {
+    const first = !everConnected;
+    everConnected = true;
+    // Give the robot a moment to finish its own start-up before it hears anything.
+    setTimeout(() => {
+      if (stopped || !speaker || (voice !== "waiting for touch" && voice !== "idle")) return;
+      void speaker.say(first ? "welcome" : "connected", lastLanguageSample());
+    }, 1500);
+  });
   let refreshLive: ((instructions: string) => void) | null = null;
 
   store.onChange((profile) => {
@@ -113,6 +127,7 @@ export function startVoiceLoop(
           continue;
         }
         console.log("Touch detected — opening Realtime");
+        let filler: Promise<void> | null = null;
         const firstToday = coach?.beginTurn() ?? false;
         setVoice("listen");
         await safeFace(robot, "listen");
@@ -139,6 +154,9 @@ export function startVoiceLoop(
             onPhase: (phase: TurnPhase) => {
               setVoice(phase);
               void safeFace(robot, phase === "speak" ? "speak" : phase);
+              if (phase === "think" && !filler && speaker && config.fillers) {
+                filler = speaker.begin("thinking", lastLanguageSample());
+              }
             },
             onInstructionsRefresh: (refresh) => {
               refreshLive = refresh;
@@ -156,11 +174,13 @@ export function startVoiceLoop(
           },
         });
         refreshLive = null;
+        if (filler) await filler;
         if (coach && result.usage && (result.usage.inputTokens || result.usage.outputTokens)) {
           coach.recordUsage(result.usage.inputTokens, result.usage.outputTokens);
         }
         if (result.skipped) {
           console.log(`Turn skipped: ${result.reason}`);
+          await speaker?.say(errorCategory(result.reason ?? ""), lastLanguageSample());
           setVoice("idle");
           await safeFace(robot, "idle");
           continue;
@@ -180,6 +200,7 @@ export function startVoiceLoop(
         mic.stop();
         console.error(`Voice loop error: ${String(err)}`);
         setVoice("error");
+        await speaker?.say(errorCategory(String(err)), lastLanguageSample());
         await safeFace(robot, "idle");
         await sleep(1000);
       }

@@ -166,6 +166,36 @@ describe("RobotHub connection", () => {
   });
 });
 
+describe("RobotHub connect listeners", () => {
+  it("calls every listener once per connection, even if one throws", async () => {
+    const { hub, port } = await startHub();
+    let calls = 0;
+    hub.onConnected(() => {
+      throw new Error("bad listener");
+    });
+    hub.onConnected(() => {
+      calls += 1;
+    });
+    const robot = await hello(port);
+    await robot.waitText("hello_ok");
+    expect(calls).toBe(1);
+    expect(hub.connected()).toBe(true);
+  });
+
+  it("does not call them for a robot with a bad token", async () => {
+    const { hub, port } = await startHub();
+    let calls = 0;
+    hub.onConnected(() => {
+      calls += 1;
+    });
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/robot`);
+    await new Promise<void>((resolve) => ws.on("open", () => resolve()));
+    ws.send(JSON.stringify({ t: "hello", token: "wrong", id: "x", ip: "1.2.3.4" }));
+    await new Promise((resolve) => ws.on("close", resolve));
+    expect(calls).toBe(0);
+  });
+});
+
 describe("RobotHub touch and face", () => {
   it("resolves waitForTouch when the robot touches", async () => {
     const { hub, port } = await startHub();

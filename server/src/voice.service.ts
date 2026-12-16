@@ -6,6 +6,7 @@ import { EvesService } from "./eves/eves.service.js";
 import { ExecutorHub } from "./executor.hub.js";
 import { InstructionLog } from "./instruction-log.js";
 import { RobotHub } from "./robot-hub.js";
+import { PhraseLibrary } from "./phrases/library.js";
 import { VoiceStatus } from "./voice-status.js";
 import { startVoiceLoop, type VoiceRuntime } from "./voice.js";
 
@@ -28,7 +29,7 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
     return this.voiceStatus.get();
   }
 
-  onModuleInit() {
+  async onModuleInit() {
     if (!this.enabled) {
       this.voiceStatus.set("idle");
       return;
@@ -42,7 +43,7 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
       (voice) => this.voiceStatus.set(voice),
       this.instructionLog,
       (command) => this.executor.run(command),
-      { coach: eve.coach },
+      { coach: eve.coach, phrases: await PhraseLibrary.load(config.phrasesDir) },
     );
   }
 

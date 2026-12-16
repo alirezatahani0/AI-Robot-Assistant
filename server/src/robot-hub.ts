@@ -53,6 +53,7 @@ export class RobotHub {
   private info: { id: string | null; ip: string | null } = { id: null, ip: null };
   private lastSeen: number | null = null;
   private touchWaiters: Array<() => void> = [];
+  private connectListeners: Array<() => void> = [];
   private micHandler: ((pcm24: Buffer) => void) | null = null;
   private play: PendingPlay | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -84,6 +85,11 @@ export class RobotHub {
 
   connected(): boolean {
     return this.socket !== null && this.socket.readyState === this.socket.OPEN;
+  }
+
+  /** Called every time a robot finishes the hello. */
+  onConnected(listener: () => void): void {
+    this.connectListeners.push(listener);
   }
 
   getGain(): number {
@@ -278,6 +284,13 @@ export class RobotHub {
     console.log(`Robot link: ${this.info.id ?? "robot"} connected from ${this.info.ip ?? "unknown address"}.`);
     this.sendText({ t: "hello_ok" });
     if (this.micHandler) this.sendText({ t: "mic", on: true });
+    for (const listener of this.connectListeners) {
+      try {
+        listener();
+      } catch (err) {
+        console.error(`Robot connect listener failed: ${String(err)}`);
+      }
+    }
 
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = setInterval(() => {
