@@ -1463,6 +1463,37 @@ static void play_pcm() {
   speaker_write_mono(z, 128);
 }
 
+// Power on while holding the pad for 3 s to forget the Wi-Fi and start setup again.
+// Done at boot because the pad's output can drop after a few seconds of a long touch.
+static void boot_wifi_reset_check() {
+  delay(150);
+  if (digitalRead(PIN_TOUCH) != HIGH) return;
+  EveHold hold;
+  const uint32_t t0 = millis();
+  int shown = -1;
+  while (digitalRead(PIN_TOUCH) == HIGH) {
+    const uint32_t now = millis();
+    if (eve_hold_update(&hold, true, now, EVE_SETUP_RESET_HOLD_MS)) {
+      draw_status2("WIFI RESET", "restarting");
+      eve_setup_wipe();
+      delay(1500);
+      ESP.restart();
+    }
+    const uint32_t held = now - t0;
+    if (held >= 600) {  // a short touch while booting shows nothing
+      const int left = (int)((EVE_SETUP_RESET_HOLD_MS - min(held, EVE_SETUP_RESET_HOLD_MS) + 999) / 1000);
+      if (left != shown) {
+        shown = left;
+        char line[24];
+        snprintf(line, sizeof(line), "reset wifi in %d", left);
+        draw_status2("KEEP HOLDING", line);
+      }
+    }
+    delay(30);
+  }
+  // Let go early: carry on booting normally.
+}
+
 void setup() {
   Serial.begin(115200);
   delay(400);
@@ -1478,6 +1509,7 @@ void setup() {
   tft.init(240, 280, SPI_MODE3);
   tft.setSPISpeed(TFT_SPI_HZ);
   tft.setRotation(1);
+  boot_wifi_reset_check();
   draw_status("WIFI…");
 
   wifi_ota_begin();
@@ -1504,7 +1536,7 @@ void setup() {
 
   // Idle UI is the still face image — never leave a sticky "WIFI connected" screen.
   if (WiFi.status() != WL_CONNECTED) {
-    draw_status2("NO WIFI", "hold the pad 10 s to set up");
+    draw_status2("NO WIFI", "power on holding the pad");
   } else {
     face_test_begin();
   }
@@ -1527,15 +1559,6 @@ void loop() {
   // Touch → push-to-talk: tell the server over the link, which streams the robot mic and replies here.
   // Wait until GPIO 4 has stayed idle so a boot-time HIGH cannot arm a turn.
   const bool down = digitalRead(PIN_TOUCH) == HIGH;
-  // Hold the pad for 10 s to forget the Wi-Fi and start setup again.
-  static EveHold wifi_reset_hold;
-  if (touch_ready && eve_hold_update(&wifi_reset_hold, down, millis(), EVE_SETUP_RESET_HOLD_MS)) {
-    draw_status2("WIFI RESET", "restarting");
-    if (g_spk_ok) speaker_beep(300.0f, 300);
-    eve_setup_wipe();
-    delay(1500);
-    ESP.restart();
-  }
   if (!touch_ready) {
     if (down) {
       idle_since = 0;

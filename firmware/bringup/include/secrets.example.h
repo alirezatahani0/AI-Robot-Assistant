@@ -2,7 +2,7 @@
 
 // Copy to secrets.h (gitignored) and fill in real values.
 // Wi-Fi is NOT set here. On first boot the robot shows a QR code; scan it with the
-// Espressif "ESP SoftAP Provisioning" phone app. Hold the touch pad 10 s to redo it.
+// Espressif "ESP SoftAP Provisioning" phone app. Power on holding the touch pad 3 s to redo it.
 // Developer shortcut only (skips the phone setup): define WIFI_SSID and WIFI_PASS here.
 // #define WIFI_SSID "your-ssid"
 // #define WIFI_PASS "your-password"

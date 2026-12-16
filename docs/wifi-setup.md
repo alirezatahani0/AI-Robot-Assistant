@@ -13,7 +13,9 @@ If the password is wrong, the robot says "WIFI FAILED" and shows the QR code aga
 
 ## Start over
 
-Hold the touch pad for **10 seconds**. The robot forgets its Wi-Fi, shows "WIFI RESET", restarts, and shows the QR code again.
+Unplug the robot, then plug it in again **while holding the touch pad**. Keep holding for **3 seconds**; the screen counts down ("KEEP HOLDING"). The robot then forgets its Wi-Fi, shows "WIFI RESET", restarts, and shows the QR code. Let go early and it just boots normally.
+
+This is done at power-on because the pad's output can drop after a few seconds of a long touch, so a long hold while running is not reliable.
 
 ## What protects it
 
@@ -24,7 +26,7 @@ Hold the touch pad for **10 seconds**. The robot forgets its Wi-Fi, shows "WIFI 
 | Someone nearby runs setup first | Setup needs the random 8-character proof-of-possession code, which only the QR and screen show. |
 | Codes get stolen from a sticker or the logs | There is no sticker. Codes are made fresh for each setup session, never stored, and never printed to the serial log. |
 | Setup stays open forever | The hotspot closes after 5 minutes. The robot then says "SETUP PAUSED", and a tap on the pad starts a new session with new codes. |
-| Someone resets it remotely | Reset needs a 10-second hold on the pad, so it needs hands on the robot. |
+| Someone resets it remotely | Reset needs the robot to be power-cycled while the pad is held, so it needs hands on the robot. |
 | A failed attempt leaves bad details behind | When the window ends without success, the robot wipes the saved Wi-Fi. |
 
 ## Honest limits

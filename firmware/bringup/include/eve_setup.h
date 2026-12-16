@@ -29,4 +29,4 @@ void eve_setup_wipe();
 void eve_setup_run(const EveSetupUi& ui);
 
 static constexpr uint32_t EVE_SETUP_WINDOW_MS = 5UL * 60UL * 1000UL;  // hotspot stays up 5 minutes
-static constexpr uint32_t EVE_SETUP_RESET_HOLD_MS = 10000;            // hold the pad this long to forget Wi-Fi
+static constexpr uint32_t EVE_SETUP_RESET_HOLD_MS = 3000;             // at power-on, hold the pad this long to forget Wi-Fi
