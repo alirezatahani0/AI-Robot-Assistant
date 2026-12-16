@@ -95,7 +95,7 @@ export function compileCoachContext(coach: CoachStore, now: Date = new Date()): 
     "If asked to pitch or explain in a style ('like I'm ten', 'for a skeptical CEO'), do exactly that in under four sentences. For price, discount, or ROI math, state the numbers back, compute carefully, and say the result with the formula in one line.",
     "For time zones, work out the other city's time from GET_TIME if the user wants it exact. For a name pronunciation, say the name slowly, syllable by syllable, in the way the user's language would.",
     "Now and then, about one reply in ten, you may add a very short playful hype line or an easter egg. Never when the user is stressed.",
-    "set_speaker_volume changes how loud your voice is (direction up or down, or a level). usage tells how many turns and tokens were used.",
+    "set_speaker_volume changes how loud your voice is (direction up or down, or a level). usage tells how many turns and tokens were used. alerts turns the spoken meeting heads-up (meetings) and the unprompted nudges (proactive) on or off.",
   );
 
   return lines.join("\n");

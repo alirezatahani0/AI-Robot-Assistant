@@ -37,6 +37,19 @@ Dashboard: the Coach section has a mode dropdown. Changing it changes the mode f
 
 First touch after midnight: a short theme sound, then a good morning, the buzzword of the day, and the daily challenge. The countdown to Friday is part of every answer when it fits.
 
+## Batch 13: Eve speaks first
+
+Needs the Mac helper connected and the robot online.
+
+| Do | Expect |
+| --- | --- |
+| Put a calendar event 8 minutes from now, wait up to 5 minutes | A soft chime, then Eve says the meeting starts soon. Once per event. |
+| "Turn off meeting alerts" / "Turn them on" | The heads-ups stop or return. |
+| "Power hour" | Every 10 minutes Eve nudges you to make the next call. After one hour she says it is over and goes back to normal. |
+| "Turn on proactive nudges" | On weekdays 9 to 17: a note on the day of a customer anniversary, one stale-deals nudge after 10:00, and a short hype line at most every 90 minutes. |
+
+Heads-ups wait while a conversation is running and are dropped after 10 minutes if they could not be said. If you touch the pad at the same moment, your touch wins and the heads-up comes right after.
+
 ## Webhook for a CRM
 
 ```

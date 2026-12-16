@@ -92,13 +92,16 @@ export async function runRealtimeTurn(options: {
   coachContext?: CoachContext;
   /** Extra instructions added after the personality, for example the coach context. */
   instructionsExtra?: () => string;
+  /** When set, Eve speaks this on her own: no mic, no tools, one answer. */
+  spokenPrompt?: string;
   hooks?: LiveHooks;
 }): Promise<RealtimeTurnResult> {
   const client = new OpenAI({ apiKey: options.apiKey });
   const rt = await OpenAIRealtimeWS.create(client, { model: options.model });
   const audioParts: Buffer[] = [];
   const transcriptParts: string[] = [];
-  let heardSpeech = false;
+  const announce = options.spokenPrompt !== undefined;
+  let heardSpeech = announce;
   let thinking = false;
   let done = false;
   let errorMessage: string | undefined;
@@ -122,12 +125,12 @@ export async function runRealtimeTurn(options: {
   });
 
   // Capture immediately so BOOT speech is not lost while the socket opens.
-  options.mic.start((chunk) => pipe.push(chunk));
+  if (!announce) options.mic.start((chunk) => pipe.push(chunk));
 
   try {
     await waitForSocketOpen(rt.socket);
   } catch (err) {
-    options.mic.stop();
+    if (!announce) options.mic.stop();
     try {
       rt.close();
     } catch {
@@ -163,8 +166,8 @@ export async function runRealtimeTurn(options: {
   sendInstructions(buildInstructions(), {
     model: options.model,
     output_modalities: ["audio"],
-    tools: [...PERSONALITY_TOOLS, ...MAC_TOOLS, ...(options.coach ? COACH_TOOLS : [])],
-    tool_choice: "auto",
+    tools: announce ? [] : [...PERSONALITY_TOOLS, ...MAC_TOOLS, ...(options.coach ? COACH_TOOLS : [])],
+    tool_choice: announce ? "none" : "auto",
     audio: {
       input: {
           format: { type: "audio/pcm", rate: 24000 },
@@ -182,15 +185,23 @@ export async function runRealtimeTurn(options: {
     },
   });
 
+  if (announce) {
+    send({
+      type: "conversation.item.create",
+      item: { type: "message", role: "user", content: [{ type: "input_text", text: options.spokenPrompt }] },
+    });
+    send({ type: "response.create" });
+  }
+
   const started = Date.now();
-  options.hooks?.onPhase?.("listen");
+  options.hooks?.onPhase?.(announce ? "think" : "listen");
   pipe.onSocketOpen();
 
   await new Promise<void>((resolve) => {
     const finish = () => {
       if (done) return;
       done = true;
-      options.mic.stop();
+      if (!announce) options.mic.stop();
       try {
         rt.close();
       } catch {
@@ -229,7 +240,7 @@ export async function runRealtimeTurn(options: {
         return;
       }
       if (type === "input_audio_buffer.speech_stopped" || type === "response.created") {
-        options.mic.stop();
+        if (!announce) options.mic.stop();
         if (!thinking) {
           thinking = true;
           options.hooks?.onPhase?.("think");

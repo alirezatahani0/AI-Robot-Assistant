@@ -176,6 +176,25 @@ describe("RobotHub touch and face", () => {
     await expect(touched).resolves.toBeUndefined();
   });
 
+  it("a cancelled touch wait is gone, so the touch answers with the idle face instead", async () => {
+    const { hub, port } = await startHub();
+    const robot = await hello(port);
+    await robot.waitText("hello_ok");
+    const wait = hub.waitForTouchCancelable();
+    wait.cancel();
+    robot.send({ t: "touch" });
+    expect((await robot.waitText("face")).state).toBe("idle");
+  });
+
+  it("a cancelable touch wait still resolves on a touch", async () => {
+    const { hub, port } = await startHub();
+    const robot = await hello(port);
+    await robot.waitText("hello_ok");
+    const wait = hub.waitForTouchCancelable();
+    robot.send({ t: "touch" });
+    await expect(wait.promise).resolves.toBeUndefined();
+  });
+
   it("answers a touch nobody is waiting for with the idle face", async () => {
     const { port } = await startHub();
     const robot = await hello(port);

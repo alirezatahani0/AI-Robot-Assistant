@@ -107,6 +107,21 @@ export class RobotHub {
     return new Promise((resolve) => this.touchWaiters.push(resolve));
   }
 
+  /** Like waitForTouch, but the caller can stop waiting without leaving a stale waiter behind. */
+  waitForTouchCancelable(): { promise: Promise<void>; cancel: () => void } {
+    let waiter: (() => void) | null = null;
+    const promise = new Promise<void>((resolve) => {
+      waiter = resolve;
+      this.touchWaiters.push(resolve);
+    });
+    return {
+      promise,
+      cancel: () => {
+        this.touchWaiters = this.touchWaiters.filter((item) => item !== waiter);
+      },
+    };
+  }
+
   async setFace(state: string): Promise<void> {
     this.sendText({ t: "face", state });
   }

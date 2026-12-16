@@ -121,6 +121,13 @@ export const COACH_TOOLS = [
   },
   {
     type: "function" as const,
+    name: "alerts",
+    description:
+      "Turn Eve's own announcements on or off. meetings: a spoken heads-up before a calendar meeting. proactive: unprompted nudges (stale deals, anniversaries, hype). Pass only the ones that change. Call with no arguments to hear the current state.",
+    parameters: obj({ meetings: { type: "boolean" }, proactive: { type: "boolean" } }),
+  },
+  {
+    type: "function" as const,
     name: "usage",
     description: "Say how many turns and tokens Eve has used today and in total.",
     parameters: obj({}),
@@ -253,6 +260,11 @@ export async function applyCoachTool(
       robot.setGain(next);
       coach.setGain(next);
       return { ok: true, volumeLevel: gainToLevel(next), atLimit: next === GAIN_MAX || next === GAIN_MIN };
+    }
+    case "alerts": {
+      if (typeof args.meetings === "boolean") coach.setMeetings(args.meetings);
+      if (typeof args.proactive === "boolean") coach.setProactive(args.proactive);
+      return { ok: true, meetings: coach.meetingsOn(), proactive: coach.proactive() };
     }
     case "usage": {
       const summary = coach.usageSummary(context.pricePerMillionIn ?? 0, context.pricePerMillionOut ?? 0);

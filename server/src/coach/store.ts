@@ -28,7 +28,7 @@ export type CoachData = {
     outputTokens: number;
     days: Record<string, { turns: number; inputTokens: number; outputTokens: number }>;
   };
-  settings: { gain: number | null; proactive: boolean };
+  settings: { gain: number | null; proactive: boolean; meetings: boolean };
   announced: Record<string, string>;
 };
 
@@ -59,7 +59,7 @@ function empty(): CoachData {
     lastReply: "",
     lastSeenDate: "",
     usage: { turns: 0, inputTokens: 0, outputTokens: 0, days: {} },
-    settings: { gain: null, proactive: false },
+    settings: { gain: null, proactive: false, meetings: true },
     announced: {},
   };
 }
@@ -415,6 +415,15 @@ export class CoachStore {
 
   proactive(): boolean {
     return this.data.settings.proactive;
+  }
+
+  setMeetings(on: boolean): void {
+    this.data.settings.meetings = on;
+    void this.save();
+  }
+
+  meetingsOn(): boolean {
+    return this.data.settings.meetings;
   }
 
   /** True the first time a key is seen, so a heads-up is only spoken once. */

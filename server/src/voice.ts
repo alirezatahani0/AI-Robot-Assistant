@@ -9,6 +9,7 @@ import type { RobotHub } from "./robot-hub.js";
 import { compileCoachContext } from "./coach/context.js";
 import { soundPcm24 } from "./coach/sounds.js";
 import type { CoachStore } from "./coach/store.js";
+import { Announcer, startProactive, type Announcement } from "./coach/proactive.js";
 
 export type VoiceRuntime = {
   status: () => { voice: string };
@@ -29,6 +30,9 @@ export function startVoiceLoop(
   const saved = coach?.savedGain();
   if (saved) robot.setGain(saved);
 
+  const announcer = new Announcer();
+  const proactive = coach ? startProactive({ coach, announcer, runCommand: runMacCommand }) : null;
+
   let voice = "idle";
   let stopped = false;
   let refreshLive: ((instructions: string) => void) | null = null;
@@ -46,6 +50,43 @@ export function startVoiceLoop(
 
   const mic = robot.mic;
 
+  const speakAnnouncement = async (item: Announcement) => {
+    if (!robot.connected()) return;
+    console.log(`Announcement: ${item.key}`);
+    if (item.sound) await playSound(robot, item.sound);
+    const result = await runRealtimeTurn({
+      apiKey: config.openaiKey,
+      model: config.model,
+      voice: config.voice,
+      store,
+      mic,
+      silenceMs: config.silenceMs,
+      maxTurnSec: config.maxTurnSec,
+      noSpeechSec: config.noSpeechSec,
+      coach,
+      instructionsExtra: coachText,
+      spokenPrompt: item.prompt,
+      hooks: {
+        onPhase: (phase: TurnPhase) => {
+          setVoice(phase);
+          void safeFace(robot, phase === "speak" ? "speak" : phase);
+        },
+      },
+    });
+    if (coach && result.usage && (result.usage.inputTokens || result.usage.outputTokens)) {
+      coach.recordUsage(result.usage.inputTokens, result.usage.outputTokens);
+    }
+    if (!result.skipped) {
+      setVoice("speak");
+      await safeFace(robot, "speak");
+      await robot.playPcm24(result.audio);
+      if (result.transcript) console.log(`EVE (announcement): ${result.transcript}`);
+      coach?.recordReply(result.transcript);
+    }
+    setVoice("idle");
+    await safeFace(robot, "idle");
+  };
+
   const loop = async () => {
     if (!config.openaiKey) {
       setVoice("needs OPENAI_API_KEY");
@@ -55,8 +96,22 @@ export function startVoiceLoop(
     while (!stopped) {
       try {
         setVoice("waiting for touch");
-        await robot.waitForTouch();
+        const touch = robot.waitForTouchCancelable();
+        const spoken = announcer.wait();
+        let touched = false;
+        void touch.promise.then(() => {
+          touched = true;
+        });
+        const winner = await Promise.race([touch.promise.then(() => null), spoken.promise]);
+        touch.cancel();
+        spoken.cancel();
         if (stopped) break;
+        if (winner && touched) {
+          announcer.unshift(winner);
+        } else if (winner) {
+          await speakAnnouncement(winner);
+          continue;
+        }
         console.log("Touch detected — opening Realtime");
         const firstToday = coach?.beginTurn() ?? false;
         setVoice("listen");
@@ -137,6 +192,7 @@ export function startVoiceLoop(
     status: () => ({ voice }),
     stop: () => {
       stopped = true;
+      proactive?.stop();
       mic.stop();
     },
   };
