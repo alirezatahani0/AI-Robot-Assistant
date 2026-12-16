@@ -21,6 +21,7 @@
 #include "wifi_connected_pcm.h"
 #include "face_player.h"  // pre-rendered full-face images and transition animations
 #include "face_test_flow.h"
+#include "eve_link.h"  // robot -> server connection (touch, mic, face, reply audio)
 
 // Restored mic path from e4fc674 (level meter tracked speech), plus echo + WAV download.
 
@@ -73,8 +74,6 @@ static constexpr float FACE_LOOK_MAX_Y = 4.0f;
 
 Adafruit_ST7789 tft = Adafruit_ST7789(&SPI, PIN_CS, PIN_DC, PIN_RST);
 static WebServer g_http(80);
-static WiFiServer g_play_server(8080);  // host TTS push: PLAY + len + int16 PCM
-static WiFiServer g_mic_server(8081);  // host listen pull: MIC1 + rate + int16 PCM
 static bool g_mic_ok = false;
 static bool g_spk_ok = false;
 static int16_t* g_pcm = nullptr;
@@ -85,8 +84,10 @@ static bool g_wav_ready = false;
 static constexpr uint32_t PLAY_MAX_BYTES = (uint32_t)SAMPLE_RATE * 2 * 30;  // 30s
 static constexpr int PLAY_CHUNK_SAMPLES = 1024;  // 64 ms @ 16 kHz
 static int16_t g_play_chunk[PLAY_CHUNK_SAMPLES];
-// Host polls GET /ptt — a TTP223 touch arms one robot-mic listen turn.
-static volatile bool g_ptt_pending = false;
+// Server turns the mic stream on and off over the link; reply audio arrives the same way.
+static bool g_mic_stream = false;
+static uint32_t g_mic_stream_since = 0;
+static bool g_play_active = false;
 static uint32_t g_speak_until_ms = 0;
 // Host GET /price?t=Bitcoin&v=$42922 — keep on LCD ~10s, then idle face.
 static char g_price_title[28];
@@ -235,141 +236,83 @@ static const char* face_emotion_name(FaceEmotion e);
 static bool alloc_pcm_buffer();
 static void center_gfx(const char* msg, const GFXfont* font, int baseline_y, uint16_t fg);
 
-static bool read_exact(WiFiClient& client, uint8_t* dst, size_t n, uint32_t timeout_ms) {
-  size_t got = 0;
-  const uint32_t t0 = millis();
-  while (got < n) {
-    if (!client.connected()) return false;
-    int avail = client.available();
-    if (avail <= 0) {
-      if (millis() - t0 > timeout_ms) return false;
-      delay(1);
-      yield();
-      continue;
-    }
-    size_t chunk = (size_t)avail;
-    if (chunk > n - got) chunk = n - got;
-    int nread = client.read(dst + got, chunk);
-    if (nread <= 0) {
-      if (millis() - t0 > timeout_ms) return false;
-      delay(1);
-      continue;
-    }
-    got += (size_t)nread;
-  }
-  return true;
+static inline int16_t mic_word_to_i16(int32_t raw);
+
+// ---- Link hooks: the server drives these over the WebSocket (see eve_link.cpp). ----
+
+static void link_face(const char* state) {
+  face_set_state(state);
 }
 
-// Laptop pushes TTS: magic "PLAY" + uint32 LE byte length + int16 LE mono @ 16 kHz.
-// Handshake: header OK → "RECV\n", then stream body to the amp in chunks, then "OK\n".
-static void play_server_poll() {
-  if (!g_spk_ok) return;
-  WiFiClient client = g_play_server.available();
-  if (!client) return;
+static void link_mic(bool on) {
+  g_mic_stream = on && g_mic_ok && !g_play_active;
+  g_mic_stream_since = millis();
+}
 
-  client.setNoDelay(true);
-  client.setTimeout(20);
-
-  // Do NOT draw before the TCP handshake — SPI TFT updates block long enough
-  // that the host used to start sending PCM before RECV and then time out.
-  uint8_t hdr[8];
-  if (!read_exact(client, hdr, 8, 8000) || memcmp(hdr, "PLAY", 4) != 0) {
-    client.print("ERR\n");
-    client.stop();
+static void link_play_begin(uint32_t nbytes) {
+  if (!g_spk_ok || nbytes == 0 || nbytes > PLAY_MAX_BYTES || (nbytes & 1)) {
+    // Refuse, but tell the server we are done so it does not wait.
+    g_play_active = false;
+    eve_link_send_play_done();
     return;
   }
-  const uint32_t nbytes =
-      (uint32_t)hdr[4] | ((uint32_t)hdr[5] << 8) | ((uint32_t)hdr[6] << 16) | ((uint32_t)hdr[7] << 24);
-  if (nbytes == 0 || nbytes > PLAY_MAX_BYTES || (nbytes & 1)) {
-    client.print("ERR\n");
-    client.stop();
-    return;
-  }
-
-  client.print("RECV\n");
-  client.flush();
-
-  // No TFT draw here — start draining PCM immediately so TCP doesn't stall.
+  g_play_active = true;
+  g_mic_stream = false;
+  // No TFT draw here: start draining PCM at once so the connection does not stall.
   if (g_mic_ok) {
     i2s_stop(I2S_NUM_0);
   }
   i2s_zero_dma_buffer(I2S_NUM_1);
-
-  uint32_t got = 0;
-  bool ok = true;
-  // Per-chunk timeout: enough for Wi‑Fi stalls; overall capped by PLAY_MAX.
-  const uint32_t chunk_timeout_ms = 8000;
-  while (got < nbytes) {
-    uint32_t want = nbytes - got;
-    if (want > (uint32_t)(PLAY_CHUNK_SAMPLES * 2)) {
-      want = (uint32_t)(PLAY_CHUNK_SAMPLES * 2);
-    }
-    if (!read_exact(client, (uint8_t*)g_play_chunk, want, chunk_timeout_ms)) {
-      ok = false;
-      break;
-    }
-    speaker_write_mono(g_play_chunk, (int)(want / sizeof(int16_t)));
-    got += want;
-  }
-
-  if (ok) {
-    int16_t z[128] = {0};
-    speaker_write_mono(z, 128);
-    client.print("OK\n");
-  } else {
-    client.print("ERR\n");
-  }
-  client.flush();
-  client.stop();
-
-  if (g_mic_ok) {
-    i2s_start(I2S_NUM_0);
-  }
-  draw_idle_or_price();
 }
 
-static inline int16_t mic_word_to_i16(int32_t raw);
-
-static void mic_server_poll() {
-  if (!g_mic_ok) return;
-  WiFiClient client = g_mic_server.available();
-  if (!client) return;
-
-  client.setNoDelay(true);
-  uint8_t header[8];
-  memcpy(header, "MIC1", 4);
-  header[4] = (uint8_t)(MIC_SAMPLE_RATE & 0xff);
-  header[5] = (uint8_t)((MIC_SAMPLE_RATE >> 8) & 0xff);
-  header[6] = (uint8_t)((MIC_SAMPLE_RATE >> 16) & 0xff);
-  header[7] = (uint8_t)((MIC_SAMPLE_RATE >> 24) & 0xff);
-  client.write(header, sizeof(header));
-
-  const uint32_t started = millis();
-  int16_t out[MIC_BLOCK];
-
-  while (client.connected() && millis() - started < 25000) {
-    int32_t block[MIC_BLOCK];
-    size_t bytes_read = 0;
-    if (i2s_read(I2S_NUM_0, block, sizeof(block), &bytes_read, 40 / portTICK_PERIOD_MS) != ESP_OK) {
-      continue;
-    }
-    int n = (int)(bytes_read / sizeof(int32_t));
-    if (n <= 0) continue;
-
-    int produced = 0;
-    // Stereo frame: the even word is the left slot.
-    for (int i = 0; i + 1 < n && produced < MIC_BLOCK; i += 2) {
-      out[produced++] = mic_word_to_i16(block[i]);
-    }
-    if (produced > 0) {
-      size_t wrote = client.write((const uint8_t*)out, (size_t)produced * sizeof(int16_t));
-      if (wrote == 0) break;
-    }
-    // Keep HTTP alive so the listen face can update while the mic is streaming.
-    g_http.handleClient();
-    ArduinoOTA.handle();
+static void link_play_data(const uint8_t* pcm, size_t len) {
+  if (!g_play_active) return;
+  while (len >= 2) {
+    size_t take = len;
+    if (take > (size_t)(PLAY_CHUNK_SAMPLES * 2)) take = (size_t)(PLAY_CHUNK_SAMPLES * 2);
+    memcpy(g_play_chunk, pcm, take);  // the frame body may not be 2-byte aligned
+    speaker_write_mono(g_play_chunk, (int)(take / sizeof(int16_t)));
+    pcm += take;
+    len -= take;
   }
-  client.stop();
+}
+
+static void link_play_end() {
+  if (g_play_active) {
+    int16_t z[128] = {0};
+    speaker_write_mono(z, 128);
+    if (g_mic_ok) {
+      i2s_start(I2S_NUM_0);
+    }
+    g_play_active = false;
+    draw_idle_or_price();
+  }
+  eve_link_send_play_done();
+}
+
+static const EveLinkHooks g_link_hooks = {link_face, link_mic, link_play_begin, link_play_data, link_play_end};
+
+// While the server has the mic on, send the robot mic in small frames.
+static void mic_stream_tick() {
+  if (!g_mic_stream) return;
+  if (!eve_link_connected() || millis() - g_mic_stream_since > 25000) {
+    g_mic_stream = false;  // server gone, or a turn that never ended
+    return;
+  }
+  int32_t block[MIC_BLOCK];
+  size_t bytes_read = 0;
+  if (i2s_read(I2S_NUM_0, block, sizeof(block), &bytes_read, 20 / portTICK_PERIOD_MS) != ESP_OK) {
+    return;
+  }
+  const int n = (int)(bytes_read / sizeof(int32_t));
+  if (n <= 0) return;
+  int16_t out[MIC_BLOCK];
+  int produced = 0;
+  // Stereo frame: the even word is the left slot.
+  for (int i = 0; i + 1 < n && produced < MIC_BLOCK; i += 2) {
+    out[produced++] = mic_word_to_i16(block[i]);
+  }
+  if (produced > 0) eve_link_send_mic(out, (size_t)produced);
 }
 
 static void wifi_ota_begin() {
@@ -1343,14 +1286,6 @@ static void http_begin() {
     g_http.send(200, "text/html", html);
   });
   g_http.on("/rec.wav", HTTP_GET, send_wav);
-  g_http.on("/ptt", HTTP_GET, []() {
-    if (g_ptt_pending) {
-      g_ptt_pending = false;
-      g_http.send(200, "text/plain", "1");
-    } else {
-      g_http.send(200, "text/plain", "0");
-    }
-  });
   // Host: GET /price?t=Bitcoin&v=$42922  (URL-encoded). Shows on LCD ~45s.
   g_http.on("/price", HTTP_GET, []() {
     String title = g_http.arg("t");
@@ -1467,10 +1402,7 @@ void setup() {
   wifi_ota_begin();
   if (WiFi.status() == WL_CONNECTED) {
     http_begin();
-    g_play_server.begin();
-    g_mic_server.begin();
-    Serial.printf("PLAY: tcp://%s:8080\n", WiFi.localIP().toString().c_str());
-    Serial.printf("MIC: tcp://%s:8081\n", WiFi.localIP().toString().c_str());
+    eve_link_begin(g_link_hooks);
   } else {
     draw_status("WIFI?");
   }
@@ -1506,8 +1438,8 @@ void setup() {
 void loop() {
   ArduinoOTA.handle();
   g_http.handleClient();
-  play_server_poll();
-  mic_server_poll();
+  eve_link_tick();
+  mic_stream_tick();
   face_tick();
 
   static uint32_t last_btn = 0;
@@ -1515,7 +1447,7 @@ void loop() {
   static uint32_t idle_since = 0;
   static bool touch_ready = false;
 
-  // Touch → push-to-talk: host polls /ptt, streams the robot mic, then plays here.
+  // Touch → push-to-talk: tell the server over the link, which streams the robot mic and replies here.
   // Wait until GPIO 4 has stayed idle so a boot-time HIGH cannot arm a turn.
   const bool down = digitalRead(PIN_TOUCH) == HIGH;
   if (!touch_ready) {
@@ -1533,11 +1465,15 @@ void loop() {
     down_at = 0;
     if (held >= 30 && millis() - last_btn >= 400) {
       last_btn = millis();
-      g_ptt_pending = true;
-      // No SPEAK text screen — attentive listening face until host drives think/speak/idle.
-      face_set_state("listen");
-      if (g_spk_ok) {
-        speaker_beep(1400.0f, 90);
+      if (eve_link_connected()) {
+        // No SPEAK text screen — attentive listening face until the server drives think/speak/idle.
+        face_set_state("listen");
+        if (g_spk_ok) {
+          speaker_beep(1400.0f, 90);
+        }
+        eve_link_send_touch();
+      } else if (g_spk_ok) {
+        speaker_beep(300.0f, 160);  // low beep: no server yet, so no turn
       }
     }
   }

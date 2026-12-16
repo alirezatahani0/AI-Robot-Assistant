@@ -18,7 +18,8 @@ try {
 
   console.log(`EVE dashboard: http://127.0.0.1:${app.port}/dashboards/default`);
   console.log(`EVE mongo: ${config.mongoUri} db=eve collections=eves,instruction_logs,heard_logs`);
-  console.log(`ESP host: ${config.espHost}`);
+  console.log(`Robot link: ws://<this Mac>:${app.port}/robot  discovery udp ${app.discoveryPort || "off"}`);
+  if (!config.robotToken) console.log("ROBOT_TOKEN is not set: the robot will be refused until you set it in .env.");
   if (!config.voiceLoop) console.log("Voice loop disabled (EVE_VOICE_LOOP=0)");
 } catch (err) {
   console.error(err);

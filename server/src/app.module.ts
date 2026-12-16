@@ -14,6 +14,7 @@ import { InstructionLog } from "./instruction-log.js";
 import { MongoHeardLogRepository, MongoInstructionLogRepository } from "./log-repository.js";
 import { connectMongo, eveCollection, heardLogCollection, instructionLogCollection, pingMongo } from "./mongo.js";
 import { MongoEveRepository } from "./personality/repository.js";
+import { RobotHub } from "./robot-hub.js";
 import { VoiceStatus } from "./voice-status.js";
 import { VoiceService } from "./voice.service.js";
 
@@ -23,6 +24,7 @@ export type AppModuleOptions = {
   mongoPing?: () => Promise<boolean>;
   instructionLog?: InstructionLog;
   heardLog?: HeardLog;
+  robotHub?: RobotHub;
 };
 
 export function createAppModule(options: AppModuleOptions) {
@@ -34,6 +36,7 @@ export function createAppModule(options: AppModuleOptions) {
       VoiceStatus,
       EvesService,
       VoiceService,
+      { provide: RobotHub, useValue: options.robotHub ?? new RobotHub() },
       { provide: EveRegistry, useValue: options.registry },
       { provide: "VOICE_LOOP", useValue: options.voiceLoop },
       { provide: "MONGO_PING", useValue: options.mongoPing ?? (async () => true) },

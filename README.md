@@ -9,7 +9,7 @@ Requires **Python 3.12+** and [uv](https://docs.astral.sh/uv/).
 ```bash
 # Install uv if needed: curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync
-cp .env.example .env   # set OPENAI_API_KEY + ROBOT_ESP_HOST
+cp .env.example .env   # set OPENAI_API_KEY + ROBOT_TOKEN
 
 # Check audio devices + pin maps
 uv run robot status
@@ -55,9 +55,10 @@ Idle means **no** OpenAI connection. On BOOT (or Enter with `--no-boot`) the hos
 ## Architecture
 
 ```
-BOOT (/ptt) ──▶ open Realtime WS ──▶ stream mic audio ──▶ audio reply ──▶ ESP PLAY
-                     ▲                                         │
-                     └──────── close socket after response.done ┘
+robot ──▶ finds the server (UDP) ──▶ one WebSocket /robot ──▶ hello + token
+touch ──▶ open Realtime WS ──▶ robot streams mic audio ──▶ audio reply ──▶ robot speaker
+              ▲                                                  │
+              └──────── close socket after response.done ────────┘
 ```
 
 ## Empty / error cases
@@ -117,6 +118,7 @@ Bring-up firmware (`firmware/bringup`) plays a short beep on boot (press **BOOT*
 
 ## Next
 
+- Roadmap: open `docs/roadmap.html` (Mac actions, sales, fun, hardware).
 - Optional Realtime tools (live prices / web search) when needed.
 - ESP onboard mic instead of laptop mic.
 

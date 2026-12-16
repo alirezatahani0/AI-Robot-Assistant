@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Desk Robot Roadmap — Mac, Sales + Fun</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f3f6f8;
+      --card: #ffffff;
+      --ink: #15202b;
+      --muted: #5a6a7a;
+      --line: #d7dee5;
+      --accent: #0d9488;
+      --accent-soft: #ccfbf1;
+      --done: #059669;
+      --partial: #d97706;
+      --new: #6366f1;
+      --fun: #db2777;
+      --sales: #0284c7;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(21, 32, 43, 0.04), 0 8px 24px rgba(21, 32, 43, 0.06);
+      --font: "DM Sans", "Vazirmatn", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 520px at 100% -10%, #d1fae5 0%, transparent 55%),
+        radial-gradient(900px 480px at -8% 15%, #e0f2fe 0%, transparent 50%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 2.25rem 1.2rem 4rem; }
+    .hero, .phase {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: calc(var(--radius) + 2px);
+      box-shadow: var(--shadow);
+      padding: 1.5rem 1.35rem;
+      margin-bottom: 1.25rem;
+    }
+    h1 { margin: 0 0 0.45rem; font-size: clamp(1.4rem, 2.4vw, 1.9rem); font-weight: 800; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 0.4rem; font-size: 1.15rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    h3 { margin: 1.4rem 0 0.5rem; font-size: 1rem; font-weight: 700; color: var(--ink); }
+    td code, p code { font-size: 0.82rem; background: #f1f5f9; padding: 0.05rem 0.35rem; border-radius: 6px; }
+    .lede { margin: 0; color: var(--muted); max-width: 72ch; }
+    .meta { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1rem; }
+    .pill, .badge {
+      display: inline-flex; align-items: center;
+      padding: 0.2rem 0.65rem; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700; border: 1px solid var(--line);
+    }
+    .pill { background: #f8fafc; color: var(--muted); }
+    .pill.done, .badge.done { background: #ecfdf5; color: var(--done); border-color: #a7f3d0; }
+    .pill.partial, .badge.partial { background: #fffbeb; color: var(--partial); border-color: #fde68a; }
+    .pill.new, .badge.new { background: #eef2ff; color: var(--new); border-color: #c7d2fe; }
+    .pill.fun { background: #fdf2f8; color: var(--fun); border-color: #fbcfe8; }
+    .pill.sales { background: #f0f9ff; color: var(--sales); border-color: #bae6fd; }
+    nav.toc {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.55rem; margin-bottom: 1.25rem;
+    }
+    nav.toc a {
+      text-decoration: none; color: var(--ink); background: var(--card);
+      border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 0.7rem 0.85rem; font-size: 0.9rem; font-weight: 650;
+    }
+    nav.toc a:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+    .goal { margin: 0 0 1rem; color: var(--muted); font-size: 0.95rem; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; min-width: 720px; font-size: 0.9rem; }
+    thead th {
+      background: #f1f5f9; text-align: left; padding: 0.65rem 0.7rem;
+      font-weight: 700; border-bottom: 1px solid var(--line); white-space: nowrap;
+    }
+    tbody td { padding: 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:nth-child(even) { background: #fafbfc; }
+    td.id { font-weight: 800; color: var(--muted); width: 3.2rem; }
+    td.feature { min-width: 220px; font-weight: 600; }
+    td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .stars { letter-spacing: 0.05em; color: var(--accent); font-weight: 700; }
+    .callout {
+      margin-top: 0.9rem; padding: 0.85rem 1rem;
+      background: var(--accent-soft); border: 1px solid #99f6e4;
+      border-radius: var(--radius); font-weight: 600;
+    }
+    .warn {
+      margin-top: 0.75rem; padding: 0.75rem 0.9rem;
+      background: #fff7ed; border: 1px dashed #fdba74;
+      border-radius: var(--radius); color: #9a3412; font-size: 0.92rem;
+    }
+    .weeks { display: grid; gap: 0.55rem; }
+    .week {
+      display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.75rem;
+      padding: 0.7rem 0.85rem; border: 1px solid var(--line);
+      border-radius: var(--radius); background: #fafbfc;
+    }
+    .week b { color: var(--accent); font-size: 0.9rem; }
+    .exit {
+      margin: 1rem 0 0; padding: 0.75rem 0.9rem; background: #f8fafc;
+      border: 1px dashed var(--line); border-radius: var(--radius); font-size: 0.9rem;
+    }
+    .pill.planned, .badge.planned { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+    .pill.parked, .badge.parked { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    td.status { white-space: nowrap; }
+    .glance { min-width: 0; }
+    .glance td.n, .glance th.n { text-align: right; font-variant-numeric: tabular-nums; }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.9rem 0 0; }
+    .filters button {
+      font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    }
+    .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    footer { margin-top: 0.75rem; color: var(--muted); font-size: 0.88rem; text-align: center; }
+    @media (max-width: 640px) { .week { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>Desk Robot Roadmap — Mac, Sales + Fun</h1>
+      <p class="lede">
+        How to read the ratings: <strong>Time</strong> is a rough estimate once the voice loop already works
+        (firmware-heavy items can take ~2× if you’re newer to ESP32).
+        <strong>Effort</strong>: Low = mostly prompts, Med = real code, High = hard engineering.
+        <strong>Fun</strong> and <strong>Sales</strong> are 1–5.
+        <strong>Status</strong> says what exists today. <strong>New</strong> marks features added in this planning round.
+      </p>
+      <div class="meta">
+        <span class="pill done">Done on this robot</span>
+        <span class="pill partial">Partial</span>
+        <span class="pill planned">Planned</span>
+        <span class="pill parked">Parked</span>
+        <span class="pill new">New in this plan</span>
+        <span class="pill sales">Sales</span>
+        <span class="pill fun">Funny</span>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="Sections">
+      <a href="#status">Status</a>
+      <a href="#ratings">Ratings</a>
+      <a href="#foundations">Foundations</a>
+      <a href="#mac">Mac actions</a>
+      <a href="#sales">Sales</a>
+      <a href="#funny">Funny</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#game">Gamification</a>
+      <a href="#start">Start first</a>
+      <a href="#order">Build order</a>
+    </nav>
+
+    <section class="phase" id="status">
+      <h2>Status at a glance</h2>
+      <p class="goal">
+        Every feature table has a <strong>Status</strong> column.
+        <span class="badge done">Done</span> works on the robot today.
+        <span class="badge partial">Partial</span> some of it works.
+        <span class="badge planned">Planned</span> not started.
+        <span class="badge parked">Parked</span> on purpose, not planned for now.
+      </p>
+      <div class="table-wrap">
+        <table class="glance">
+          <thead>
+            <tr><th>Section</th><th class="n">Done</th><th class="n">Partial</th><th class="n">Planned</th><th class="n">Parked</th><th class="n">Total</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><a href="#foundations">Foundations</a></td><td class="n">10</td><td class="n">5</td><td class="n">10</td><td class="n">0</td><td class="n"><strong>25</strong></td></tr>
+            <tr><td><a href="#mac">Mac actions</a></td><td class="n">4</td><td class="n">0</td><td class="n">43</td><td class="n">1</td><td class="n"><strong>48</strong></td></tr>
+            <tr><td><a href="#sales">Sales</a></td><td class="n">1</td><td class="n">0</td><td class="n">18</td><td class="n">0</td><td class="n"><strong>19</strong></td></tr>
+            <tr><td><a href="#funny">Funny</a></td><td class="n">0</td><td class="n">0</td><td class="n">18</td><td class="n">0</td><td class="n"><strong>18</strong></td></tr>
+            <tr><td><a href="#hardware">Hardware</a></td><td class="n">1</td><td class="n">0</td><td class="n">11</td><td class="n">1</td><td class="n"><strong>13</strong></td></tr>
+            <tr><td><a href="#game">Gamification and live assist</a></td><td class="n">0</td><td class="n">0</td><td class="n">5</td><td class="n">5</td><td class="n"><strong>10</strong></td></tr>
+            <tr><td><strong>All features</strong></td><td class="n"><strong>16</strong></td><td class="n"><strong>5</strong></td><td class="n"><strong>105</strong></td><td class="n"><strong>7</strong></td><td class="n"><strong>133</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="filters" role="group" aria-label="Filter features by status">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="done" aria-pressed="false">Done</button>
+        <button type="button" data-filter="partial" aria-pressed="false">Partial</button>
+        <button type="button" data-filter="planned" aria-pressed="false">Planned</button>
+        <button type="button" data-filter="parked" aria-pressed="false">Parked</button>
+      </div>
+    </section>
+
+    <section class="phase" id="ratings">
+      <h2>How to read the ratings</h2>
+      <p class="goal">
+        The Status column maps this plan onto <em>this</em> ESP32 desk robot. Already working:
+        OpenAI Realtime voice loop, touch pad, INMP441 mic, MAX98357A speaker, face states, OTA, the NestJS + MongoDB personality dashboard,
+        replies in the language you speak, and Mac actions (open apps, reminders, Calendar create and delete) already exist.
+      </p>
+    </section>
+
+    <!-- Foundations -->
+    <section class="phase" id="foundations">
+      <h2>Foundations</h2>
+      <p class="goal">Everything else plugs into these. F1 + F14 unlock the most.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Time</th><th>Effort</th><th>Fun</th><th>Sales</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="planned"><td class="id">F1</td><td class="feature">Mode switcher</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">3</td><td class="stars">4</td><td>Everything else plugs into this</td></tr>
+            <tr data-status="partial"><td class="id">F2</td><td class="feature">Face states on screen</td><td class="status"><span class="badge partial">Partial</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">5</td><td class="stars">2</td><td>Have googley emotions + morph, plus listen / speak / idle states from the voice loop; still need thinking / celebrating</td></tr>
+            <tr data-status="partial"><td class="id">F3</td><td class="feature">Local sound effects</td><td class="status"><span class="badge partial">Partial</span></td><td class="num">3–5 h</td><td>Low</td><td class="stars">4</td><td class="stars">1</td><td>Procedural beeps on blink/morph/tea; not flash WAV clips yet</td></tr>
+            <tr data-status="planned"><td class="id">F4</td><td class="feature">Latency fillers (“hmm…”)</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–4 h</td><td>Low</td><td class="stars">3</td><td class="stars">2</td><td>Hides the wait for the model</td></tr>
+            <tr data-status="done"><td class="id">F5</td><td class="feature">Humor dial</td><td class="status"><span class="badge done">Done</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">4</td><td class="stars">1</td><td>Eight 0–100 traits, set by voice or the dashboard, saved in MongoDB</td></tr>
+            <tr data-status="partial"><td class="id">F6</td><td class="feature">Idle behaviors</td><td class="status"><span class="badge partial">Partial</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td class="stars">0</td><td>Time-of-day moods, quiet nap, tea reminder</td></tr>
+            <tr data-status="planned"><td class="id">F7</td><td class="feature">Lower latency (streaming audio, shorter replies) <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–5 days</td><td>High</td><td class="stars">4</td><td class="stars">4</td><td>Jokes need timing; a 5s delay kills them</td></tr>
+            <tr data-status="planned"><td class="id">F8</td><td class="feature">On-device wake word <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–4 days</td><td>High</td><td class="stars">3</td><td class="stars">3</td><td>Best on ESP32-S3; saves API cost</td></tr>
+            <tr data-status="done"><td class="id">F9</td><td class="feature">OTA firmware updates <span class="badge new">New</span></td><td class="status"><span class="badge done">Done</span></td><td class="num">1 day</td><td>Med</td><td class="stars">1</td><td class="stars">3</td><td><code>esp32dev_ota</code> / <code>esp32dev_testday</code></td></tr>
+            <tr data-status="planned"><td class="id">F10</td><td class="feature">Offline fallback (timer &amp; bell without Wi‑Fi) <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Med</td><td class="stars">2</td><td class="stars">2</td><td>Some desk bots work offline too</td></tr>
+            <tr data-status="planned"><td class="id">F11</td><td class="feature">Hardware mute switch + LED <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">1</td><td class="stars">3</td><td>Builds trust in an office</td></tr>
+            <tr data-status="partial"><td class="id">F12</td><td class="feature">Phone web page for settings <span class="badge new">New</span></td><td class="status"><span class="badge partial">Partial</span></td><td class="num">2–3 days</td><td>Med</td><td class="stars">2</td><td class="stars">3</td><td>Desktop dashboard exists (personality, logs); phone layout and goals still to do</td></tr>
+            <tr data-status="planned"><td class="id">F13</td><td class="feature">API cost and usage tracker <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">1</td><td class="stars">2</td><td>Add early — Dojo burns tokens</td></tr>
+            <tr data-status="partial"><td class="id">F14</td><td class="feature">Mini backend (counters, webhooks) <span class="badge new">New</span></td><td class="status"><span class="badge partial">Partial</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">1</td><td class="stars">4</td><td>NestJS server + MongoDB are running (personality, logs); counters and webhooks still to add — unlocks the most features</td></tr>
+            <tr data-status="done"><td class="id">F15</td><td class="feature">Touch-to-talk voice loop (OpenAI Realtime)</td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">5</td><td class="stars">4</td><td>Touch pad, live robot mic, reply on the robot speaker, then the socket closes</td></tr>
+            <tr data-status="done"><td class="id">F16</td><td class="feature">Replies in the language you speak</td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">4</td><td class="stars">4</td><td>Eve answers in Persian when you speak Persian, English when you speak English</td></tr>
+            <tr data-status="done"><td class="id">F17</td><td class="feature">Robot microphone stream (INMP441 over Wi‑Fi)</td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">3</td><td class="stars">3</td><td>16 kHz audio from the robot to the server; reseating the wires fixed the silence</td></tr>
+            <tr data-status="done"><td class="id">F18</td><td class="feature">Speaker volume tuning</td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">3</td><td class="stars">2</td><td>Playback gain is set in <code>ROBOT_ESP_GAIN</code> (2.3 for this desk)</td></tr>
+            <tr data-status="done"><td class="id">F19</td><td class="feature">Personality dashboard and instruction logs</td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">3</td><td class="stars">3</td><td>Traits, heard text, and the instructions sent to OpenAI, saved in MongoDB</td></tr>
+            <tr data-status="done"><td class="id">F20</td><td class="feature">Safe Mac helper</td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">2</td><td class="stars">4</td><td>Exact verb-noun commands, shared token, WSS, input checks on both the server and the helper</td></tr>
+            <tr data-status="done"><td class="id">F21</td><td class="feature">Mac helper window</td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">1</td><td class="stars">2</td><td>Shows connection, last activity, a masked token, and the command log</td></tr>
+            <tr data-status="planned"><td class="id">F22</td><td class="feature">Change speaker volume by voice (“louder”, “quieter”) <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td class="stars">2</td><td>Eve sets the gain herself, like a personality trait. Saves editing the env file</td></tr>
+            <tr data-status="done"><td class="id">F23</td><td class="feature">Robot connects to the server and introduces itself <span class="badge new">New</span></td><td class="status"><span class="badge done">Done</span></td><td class="num">—</td><td>—</td><td class="stars">2</td><td class="stars">2</td><td>The robot finds the server (UDP broadcast), opens one WebSocket, and says hello with a shared token. No robot address is set on the server, and it reconnects by itself after a server restart</td></tr>
+            <tr data-status="planned"><td class="id">F24</td><td class="feature">Memory between turns <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">3</td><td class="stars">4</td><td>Each touch starts fresh today. Keep a short summary of earlier turns in MongoDB</td></tr>
+            <tr data-status="planned"><td class="id">F25</td><td class="feature">Interrupt Eve mid-sentence <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 days</td><td>High</td><td class="stars">3</td><td class="stars">3</td><td>Touch or speak to stop her reply. Needs firmware and server changes</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Mac actions -->
+    <section class="phase" id="mac">
+      <h2>Mac actions <span class="pill done">Mac</span></h2>
+      <p class="goal">
+        Eve talks to the Mac through one exact command per action. Every row is a verb-noun command the helper already knows or could know.
+        <strong>Value</strong> is 1–5 for a desk user. <strong>Risk</strong>: Read = only reads, Write = changes data you can undo,
+        Destructive = removes data or sends something out, so Eve confirms first.
+      </p>
+
+      <h3>Foundations for Mac actions</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Time</th><th>Effort</th><th>Value</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="planned"><td class="id">MF1</td><td class="feature">Commands that return information <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Med</td><td class="stars">5</td><td>Today the helper answers only ok or not ok. Reads (agenda, battery, now playing) need a short result Eve can speak. Unlocks every Read row below</td></tr>
+            <tr data-status="planned"><td class="id">MF2</td><td class="feature">Spoken confirm for destructive commands <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">5</td><td>Eve reads back the title and time and waits for “yes” before delete, send, or quit</td></tr>
+            <tr data-status="planned"><td class="id">MF3</td><td class="feature">One command list for server and helper <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Med</td><td class="stars">4</td><td>Rules are written twice (TypeScript and Python) and drift. One shared list removes that, and the docs can be generated from it</td></tr>
+            <tr data-status="planned"><td class="id">MF4</td><td class="feature">Helper tells the server what it supports <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">3–4 h</td><td>Low</td><td class="stars">4</td><td>On connect the helper sends its command names. Eve only offers commands the running helper has. A helper that was not restarted after an update stops failing quietly</td></tr>
+            <tr data-status="planned"><td class="id">MF5</td><td class="feature">Helper starts at login and restarts itself <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">3–4 h</td><td>Low</td><td class="stars">4</td><td>A launch agent keeps the helper alive after reboots and crashes</td></tr>
+            <tr data-status="planned"><td class="id">MF6</td><td class="feature">Permissions checklist screen <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td>Calendar, Reminders, Notes, Contacts, Mail, and Accessibility each need a one-time macOS approval. The helper window shows which are missing</td></tr>
+            <tr data-status="planned"><td class="id">MF7</td><td class="feature">Action history on the dashboard <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Med</td><td class="stars">3</td><td>Every command and its result saved in MongoDB, next to the instruction logs</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Calendar — create, read, update, delete</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Command</th><th>Time</th><th>Effort</th><th>Risk</th><th>Value</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="done"><td class="id">M1</td><td class="feature">Create an event with an alert</td><td class="status"><span class="badge done">Done</span></td><td><code>SET_CALENDAR_EVENT</code></td><td class="num">—</td><td>—</td><td>Write</td><td class="stars">5</td><td>Title, start, end, alert minutes. Eve asks when the day or time is unclear</td></tr>
+            <tr data-status="done"><td class="id">M2</td><td class="feature">Delete an event</td><td class="status"><span class="badge done">Done</span></td><td><code>DELETE_CALENDAR_EVENT</code></td><td class="num">—</td><td>—</td><td>Destructive</td><td class="stars">4</td><td>Matches title and start time. Add MF2 for a spoken confirm</td></tr>
+            <tr data-status="planned"><td class="id">M3</td><td class="feature">Read the agenda (“what’s on today / tomorrow / this week”) <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>LIST_CALENDAR_EVENTS</code></td><td class="num">1 day</td><td>Med</td><td>Read</td><td class="stars">5</td><td>Needs MF1. Also feeds M5 and S19</td></tr>
+            <tr data-status="planned"><td class="id">M4</td><td class="feature">Move or rename an event <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>UPDATE_CALENDAR_EVENT</code></td><td class="num">1 day</td><td>Med</td><td>Write</td><td class="stars">4</td><td>Finds the event by title and start, then changes the title, start, end, or alert. Lets “push lunch to 1” work</td></tr>
+            <tr data-status="planned"><td class="id">M5</td><td class="feature">“When is my next meeting?” <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>NEXT_CALENDAR_EVENT</code></td><td class="num">3–4 h</td><td>Low</td><td>Read</td><td class="stars">5</td><td>Small wrapper over M3. A good first read command</td></tr>
+            <tr data-status="planned"><td class="id">M6</td><td class="feature">Choose the calendar (Work, Home, …) <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td>extra field on M1–M4</td><td class="num">3–4 h</td><td>Low</td><td>Write</td><td class="stars">3</td><td>Today every event goes to the first calendar</td></tr>
+            <tr data-status="planned"><td class="id">M7</td><td class="feature">All-day, repeating, and location on events <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td>extra fields on M1, M4</td><td class="num">1–2 days</td><td>Med</td><td>Write</td><td class="stars">3</td><td>Daily / weekly / monthly repeats and a place name. Guests cannot be added reliably from AppleScript</td></tr>
+            <tr data-status="planned"><td class="id">M8</td><td class="feature">Find a free slot <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>FIND_FREE_TIME</code></td><td class="num">1 day</td><td>Med</td><td>Read</td><td class="stars">4</td><td>“Find 30 minutes tomorrow afternoon.” Builds on M3, then M1 books it</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Reminders and Notes</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Command</th><th>Time</th><th>Effort</th><th>Risk</th><th>Value</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="done"><td class="id">M9</td><td class="feature">Create a reminder</td><td class="status"><span class="badge done">Done</span></td><td><code>SET_REMINDER</code></td><td class="num">—</td><td>—</td><td>Write</td><td class="stars">4</td><td>Text only, no due date yet</td></tr>
+            <tr data-status="planned"><td class="id">M10</td><td class="feature">Reminder with a due time and list <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td>extra fields on <code>SET_REMINDER</code></td><td class="num">½ day</td><td>Low</td><td>Write</td><td class="stars">4</td><td>“Remind me at 5 to call Sam”</td></tr>
+            <tr data-status="planned"><td class="id">M11</td><td class="feature">List open reminders <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>LIST_REMINDERS</code></td><td class="num">½ day</td><td>Low</td><td>Read</td><td class="stars">4</td><td>Needs MF1</td></tr>
+            <tr data-status="planned"><td class="id">M12</td><td class="feature">Complete or delete a reminder <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>COMPLETE_REMINDER</code> / <code>DELETE_REMINDER</code></td><td class="num">½ day</td><td>Low</td><td>Write / Destructive</td><td class="stars">3</td><td>Finds the reminder by its text</td></tr>
+            <tr data-status="planned"><td class="id">M13</td><td class="feature">Create a note <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>CREATE_NOTE</code></td><td class="num">½ day</td><td>Low</td><td>Write</td><td class="stars">4</td><td>Title plus body. Voice memos, shopping lists, call notes. Was kept out of the Calendar wave</td></tr>
+            <tr data-status="planned"><td class="id">M14</td><td class="feature">Add to a note <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>APPEND_NOTE</code></td><td class="num">½ day</td><td>Low</td><td>Write</td><td class="stars">4</td><td>“Add milk to my shopping list”</td></tr>
+            <tr data-status="planned"><td class="id">M15</td><td class="feature">Read or search notes <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>READ_NOTE</code> / <code>SEARCH_NOTES</code></td><td class="num">1 day</td><td>Med</td><td>Read</td><td class="stars">3</td><td>Needs MF1. Long notes get trimmed before Eve speaks them</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>People and messages</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Command</th><th>Time</th><th>Effort</th><th>Risk</th><th>Value</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="planned"><td class="id">M16</td><td class="feature">Look up a contact <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>FIND_CONTACT</code></td><td class="num">½ day</td><td>Low</td><td>Read</td><td class="stars">3</td><td>Phone, email, birthday. Also lets message and mail commands use names</td></tr>
+            <tr data-status="planned"><td class="id">M17</td><td class="feature">Send a message <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>SEND_MESSAGE</code></td><td class="num">1 day</td><td>Med</td><td>Destructive</td><td class="stars">4</td><td>Already described in <code>commands.md</code>. Needs MF2: Eve reads the text back before it goes out</td></tr>
+            <tr data-status="planned"><td class="id">M18</td><td class="feature">Count unread mail <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>COUNT_UNREAD_MAIL</code></td><td class="num">3–4 h</td><td>Low</td><td>Read</td><td class="stars">3</td><td>Needs MF1</td></tr>
+            <tr data-status="planned"><td class="id">M19</td><td class="feature">Read the latest mail subjects <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>LIST_MAIL</code></td><td class="num">1 day</td><td>Med</td><td>Read</td><td class="stars">3</td><td>Sender and subject only, no bodies</td></tr>
+            <tr data-status="planned"><td class="id">M20</td><td class="feature">Start an email draft <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>DRAFT_MAIL</code></td><td class="num">1 day</td><td>Med</td><td>Write</td><td class="stars">4</td><td>Opens a filled-in draft you review and send yourself. Safe version of S5</td></tr>
+            <tr data-status="planned"><td class="id">M21</td><td class="feature">Start a FaceTime call <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>START_CALL</code></td><td class="num">½ day</td><td>Low</td><td>Destructive</td><td class="stars">2</td><td>Needs MF2 and M16</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Mac control and focus</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Command</th><th>Time</th><th>Effort</th><th>Risk</th><th>Value</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="done"><td class="id">M22</td><td class="feature">Open Calendar, Notes, or any app</td><td class="status"><span class="badge done">Done</span></td><td><code>OPEN_CALENDAR</code> <code>OPEN_NOTES</code> <code>OPEN_APP</code></td><td class="num">—</td><td>—</td><td>Write</td><td class="stars">3</td><td>Shipped in the first Mac helper</td></tr>
+            <tr data-status="planned"><td class="id">M23</td><td class="feature">Volume, mute, and brightness <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>SET_VOLUME</code> <code>MUTE</code> <code>SET_BRIGHTNESS</code></td><td class="num">3–4 h</td><td>Low</td><td>Write</td><td class="stars">4</td><td>Volume is already described in <code>commands.md</code>. Brightness needs a small helper tool</td></tr>
+            <tr data-status="planned"><td class="id">M24</td><td class="feature">Dark mode <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>SET_DARKMODE</code> <code>TOGGLE_DARKMODE</code></td><td class="num">2 h</td><td>Low</td><td>Write</td><td class="stars">3</td><td>Described in <code>commands.md</code></td></tr>
+            <tr data-status="planned"><td class="id">M25</td><td class="feature">Do Not Disturb / Focus on and off <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>SET_FOCUS</code></td><td class="num">½ day</td><td>Med</td><td>Write</td><td class="stars">5</td><td>Goes through a Shortcut (see M33). Pairs with Pomodoro (M29) and Power Hour (G5)</td></tr>
+            <tr data-status="planned"><td class="id">M26</td><td class="feature">Lock screen and sleep display <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>LOCK_SCREEN</code> <code>SLEEP_DISPLAY</code></td><td class="num">2 h</td><td>Low</td><td>Write</td><td class="stars">3</td><td>“I’m stepping away”</td></tr>
+            <tr data-status="planned"><td class="id">M27</td><td class="feature">Screenshot <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>TAKE_SCREENSHOT</code></td><td class="num">2 h</td><td>Low</td><td>Write</td><td class="stars">2</td><td>Saved to a fixed folder, never uploaded</td></tr>
+            <tr data-status="planned"><td class="id">M28</td><td class="feature">Battery, Wi‑Fi, and disk status <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>GET_BATTERY</code> <code>GET_WIFI</code></td><td class="num">3–4 h</td><td>Low</td><td>Read</td><td class="stars">3</td><td>Needs MF1</td></tr>
+            <tr data-status="planned"><td class="id">M29</td><td class="feature">Timers and Pomodoro <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>START_TIMER</code> <code>CANCEL_TIMER</code></td><td class="num">½ day</td><td>Low</td><td>Write</td><td class="stars">5</td><td>The Mac keeps time and posts a notification; Eve says it out loud. Base for S2 pitch timer, G5, and G6</td></tr>
+            <tr data-status="planned"><td class="id">M30</td><td class="feature">Quit, hide, or focus an app <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>QUIT_APP</code> <code>FOCUS_APP</code></td><td class="num">3–4 h</td><td>Low</td><td>Destructive (quit)</td><td class="stars">3</td><td>Quit can lose unsaved work, so MF2 applies</td></tr>
+            <tr data-status="planned"><td class="id">M31</td><td class="feature">Clipboard read and write <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>GET_CLIPBOARD</code> <code>SET_CLIPBOARD</code></td><td class="num">3–4 h</td><td>Low</td><td>Read / Write</td><td class="stars">3</td><td>“Read what I copied.” Copied text may be private, so Eve speaks only the first sentence</td></tr>
+            <tr data-status="parked"><td class="id">M32</td><td class="feature">Window layout <span class="badge new">New</span></td><td class="status"><span class="badge parked">Parked</span></td><td><code>ARRANGE_WINDOWS</code></td><td class="num">1–2 days</td><td>High</td><td>Write</td><td class="stars">2</td><td>Needs Accessibility permission. Low value for the cost</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Shortcuts, browser, files, and media</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Command</th><th>Time</th><th>Effort</th><th>Risk</th><th>Value</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="planned"><td class="id">M33</td><td class="feature">Run a named Shortcut <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>RUN_SHORTCUT</code></td><td class="num">½ day</td><td>Low</td><td>Write</td><td class="stars">5</td><td>The widest door: HomeKit lights, Focus, scenes, and anything you build in the Shortcuts app. Only names on an allowed list run</td></tr>
+            <tr data-status="planned"><td class="id">M34</td><td class="feature">Open a URL, search the web, open a known site <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>OPEN_URL</code> <code>SEARCH_WEB</code> <code>OPEN_SITE</code></td><td class="num">½ day</td><td>Low</td><td>Write</td><td class="stars">4</td><td>Described in <code>commands.md</code>. URLs need an https-only check</td></tr>
+            <tr data-status="planned"><td class="id">M35</td><td class="feature">Read the current browser tab <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>GET_TAB</code></td><td class="num">½ day</td><td>Low</td><td>Read</td><td class="stars">4</td><td>Title and address of the front Safari or Chrome tab. “Summarize this page” builds on it</td></tr>
+            <tr data-status="planned"><td class="id">M36</td><td class="feature">Open a file or folder; find recent files <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>OPEN_PATH</code> <code>FIND_FILE</code></td><td class="num">1 day</td><td>Med</td><td>Read / Write</td><td class="stars">3</td><td>Search stays inside folders you list. Paths outside them are refused</td></tr>
+            <tr data-status="planned"><td class="id">M37</td><td class="feature">Music and media control <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>PLAY_MEDIA</code> <code>PAUSE_MEDIA</code> <code>NEXT_TRACK</code> <code>PLAY_PLAYLIST</code></td><td class="num">½ day</td><td>Low</td><td>Write</td><td class="stars">4</td><td>Music and Spotify. Fits H11 walk-on theme songs</td></tr>
+            <tr data-status="planned"><td class="id">M38</td><td class="feature">What’s playing <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>GET_NOW_PLAYING</code></td><td class="num">2 h</td><td>Low</td><td>Read</td><td class="stars">2</td><td>Needs MF1</td></tr>
+            <tr data-status="planned"><td class="id">M39</td><td class="feature">Time and weather <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td><code>GET_TIME</code> <code>GET_WEATHER</code></td><td class="num">½ day</td><td>Low</td><td>Read</td><td class="stars">3</td><td>Described in <code>commands.md</code>. Weather comes from a web service, not the Mac</td></tr>
+            <tr data-status="planned"><td class="id">M40</td><td class="feature">Morning briefing <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td>Eve combines <code>LIST_CALENDAR_EVENTS</code>, <code>LIST_REMINDERS</code>, <code>GET_WEATHER</code></td><td class="num">1 day</td><td>Med</td><td>Read</td><td class="stars">5</td><td>One spoken summary when you touch the pad in the morning. Needs M3, M11, M39</td></tr>
+            <tr data-status="planned"><td class="id">M41</td><td class="feature">Spoken heads-up before a meeting <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td>timed by the server</td><td class="num">1–2 days</td><td>Med</td><td>Read</td><td class="stars">4</td><td>“Your 2 o’clock starts in 10 minutes.” Eve speaks first, so it needs a way to start a turn on a timer</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="callout">Best first picks: <strong>MF1</strong> (results that Eve can speak), then <strong>M5 / M3</strong> (agenda), <strong>M29</strong> (timers), <strong>M33</strong> (Shortcuts), and <strong>M4</strong> (move an event). Together these finish create-read-update-delete on Calendar and open up most of the other rows.</p>
+      <p class="warn">Each new app needs a one-time macOS permission the first time the helper touches it. Mail, Messages, and file commands are the most sensitive, so they stay behind MF2 and short allowed lists.</p>
+    </section>
+
+    <!-- Sales -->
+    <section class="phase" id="sales">
+      <h2>Sales features <span class="pill sales">Sales</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Time</th><th>Effort</th><th>Fun</th><th>Sales</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="planned"><td class="id">S1</td><td class="feature">Objection Dojo (personas + scoring)</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Low</td><td class="stars">4</td><td class="stars">5</td><td>Mostly prompt design</td></tr>
+            <tr data-status="planned"><td class="id">S2</td><td class="feature">30-second pitch timer</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td class="stars">4</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">S3</td><td class="feature">Battle cards on demand</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 h / 2 days</td><td>Low–Med</td><td class="stars">2</td><td class="stars">4</td><td>Start by pasting cards into the prompt</td></tr>
+            <tr data-status="planned"><td class="id">S4</td><td class="feature">Voice CRM log</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 days</td><td>Med</td><td class="stars">2</td><td class="stars">5</td><td>Sheets webhook first, HubSpot later</td></tr>
+            <tr data-status="planned"><td class="id">S5</td><td class="feature">Follow-up email drafter</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Low–Med</td><td class="stars">2</td><td class="stars">4</td><td>Reuses S4</td></tr>
+            <tr data-status="planned"><td class="id">S6</td><td class="feature">Morning pump-up</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">4</td><td class="stars">3</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">S7</td><td class="feature">Pre-call prep</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">2</td><td class="stars">4</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">S8</td><td class="feature">Negotiation sparring <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td class="stars">4</td><td>S1 variant — scores concessions</td></tr>
+            <tr data-status="planned"><td class="id">S9</td><td class="feature">Discovery question trainer <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Low</td><td class="stars">2</td><td class="stars">4</td><td>Prospect statement → you ask follow-up → grades depth</td></tr>
+            <tr data-status="planned"><td class="id">S10</td><td class="feature">“Pitch me like I’m 10 / a skeptical CEO” <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2 h</td><td>Low</td><td class="stars">4</td><td class="stars">3</td><td>Sharpens the pitch</td></tr>
+            <tr data-status="planned"><td class="id">S11</td><td class="feature">Voicemail &amp; cold-opener practice <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td class="stars">4</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">S12</td><td class="feature">Win/loss debrief <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Low–Med</td><td class="stars">2</td><td class="stars">4</td><td>Needs S4</td></tr>
+            <tr data-status="planned"><td class="id">S13</td><td class="feature">Quick ROI and price math <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">1</td><td class="stars">4</td><td>Use a calculator function — GPT math can be wrong</td></tr>
+            <tr data-status="done"><td class="id">S14</td><td class="feature">Voice calendar booking <span class="badge new">New</span></td><td class="status"><span class="badge done">Done</span></td><td class="num">2–3 days</td><td>Med</td><td class="stars">1</td><td class="stars">5</td><td>Create and delete go through the Mac Calendar app, so no OAuth. Read and update: see M3 and M4</td></tr>
+            <tr data-status="planned"><td class="id">S15</td><td class="feature">Pipeline briefing + stale-deal nagger <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">3–5 days</td><td>High</td><td class="stars">3</td><td class="stars">5</td><td>Needs CRM read access</td></tr>
+            <tr data-status="planned"><td class="id">S16</td><td class="feature">Weekly competitor news brief <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Med</td><td class="stars">1</td><td class="stars">3</td><td>Needs web-search tool</td></tr>
+            <tr data-status="planned"><td class="id">S17</td><td class="feature">Time-zone helper + name pronunciation <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 h</td><td>Low</td><td class="stars">2</td><td class="stars">3</td><td>“OK to call Tokyo now?”</td></tr>
+            <tr data-status="planned"><td class="id">S18</td><td class="feature">Daily micro-lesson + quiz <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">2</td><td class="stars">4</td><td>One technique/day, quiz next morning</td></tr>
+            <tr data-status="planned"><td class="id">S19</td><td class="feature">Meeting countdown with prep <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2 days</td><td>Med</td><td class="stars">1</td><td class="stars">4</td><td>Needs calendar read (M3)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Funny -->
+    <section class="phase" id="funny">
+      <h2>Funny features <span class="pill fun">Fun</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Time</th><th>Effort</th><th>Fun</th><th>Sales</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="planned"><td class="id">H1</td><td class="feature">Deal Bell</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">3–5 h</td><td>Low</td><td class="stars">5</td><td class="stars">3</td><td>Gong, confetti, different hype each time</td></tr>
+            <tr data-status="planned"><td class="id">H2</td><td class="feature">Rejection Collector (XP for every “no”)</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Low–Med</td><td class="stars">4</td><td class="stars">5</td><td>Needs F14 for persistent counter</td></tr>
+            <tr data-status="planned"><td class="id">H3</td><td class="feature">Prospect-speak translator</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">4</td><td class="stars">2</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H4</td><td class="feature">Excuse Detector</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">4</td><td class="stars">1</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H5</td><td class="feature">Personality packs</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day for 3</td><td>Low</td><td class="stars">5</td><td class="stars">2</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H6</td><td class="feature">Deal Oracle</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 h</td><td>Low</td><td class="stars">4</td><td class="stars">1</td><td>Better with a shake sensor</td></tr>
+            <tr data-status="planned"><td class="id">H7</td><td class="feature">Buzzword of the day</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">3</td><td class="stars">1</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H8</td><td class="feature">Deal funeral &amp; graveyard <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2 h</td><td>Low</td><td class="stars">5</td><td class="stars">2</td><td>Mock eulogy + counter</td></tr>
+            <tr data-status="planned"><td class="id">H9</td><td class="feature">“Wrong answers only” pitch game <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">4</td><td class="stars">2</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H10</td><td class="feature">Guess the objection quiz <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td class="stars">3</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H11</td><td class="feature">Walk-on theme song <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2 h</td><td>Low</td><td class="stars">4</td><td class="stars">1</td><td>Before big calls</td></tr>
+            <tr data-status="planned"><td class="id">H12</td><td class="feature">Daily spin-the-wheel challenge <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Low–Med</td><td class="stars">4</td><td class="stars">4</td><td>“Call 3 ghosted leads”, etc.</td></tr>
+            <tr data-status="planned"><td class="id">H13</td><td class="feature">Boss battle (HP bar) <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 days</td><td>Med</td><td class="stars">4</td><td class="stars">4</td><td>Needs G1</td></tr>
+            <tr data-status="planned"><td class="id">H14</td><td class="feature">Desk-pet needs <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 days</td><td>Med</td><td class="stars">5</td><td class="stars">3</td><td>Tamagotchi-style</td></tr>
+            <tr data-status="planned"><td class="id">H15</td><td class="feature">Voice-energy mood mirror <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 days</td><td>Med</td><td class="stars">4</td><td class="stars">3</td><td>Face follows volume/pace — levels, not emotion AI</td></tr>
+            <tr data-status="planned"><td class="id">H16</td><td class="feature">Friday mode / weekend countdown <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">3</td><td class="stars">0</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H17</td><td class="feature">Random hype drops &amp; easter eggs <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">4</td><td class="stars">1</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">H18</td><td class="feature">Customer anniversary reminders <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">2</td><td class="stars">4</td><td>Needs S15 CRM</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Hardware -->
+    <section class="phase" id="hardware">
+      <h2>Hardware add-ons</h2>
+      <p class="goal">Check pin budget first — mic, speaker, and screen already use many pins.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Time</th><th>Effort</th><th>Fun</th><th>Sales</th><th>Cost / notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="done"><td class="id">HW1</td><td class="feature">Touch pad</td><td class="status"><span class="badge done">Done</span></td><td class="num">2–3 h</td><td>Low</td><td class="stars">4</td><td class="stars">2</td><td>TTP223 pad on GPIO 4 starts every voice turn</td></tr>
+            <tr data-status="planned"><td class="id">HW2</td><td class="feature">Arcade button</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 h</td><td>Low</td><td class="stars">4</td><td class="stars">4</td><td>~$3</td></tr>
+            <tr data-status="planned"><td class="id">HW3</td><td class="feature">Motion sensor (shake, tilt)</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low–Med</td><td class="stars">4</td><td class="stars">1</td><td>~$2</td></tr>
+            <tr data-status="planned"><td class="id">HW4</td><td class="feature">Temp/humidity</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 h</td><td>Low</td><td class="stars">2</td><td class="stars">1</td><td>~$3</td></tr>
+            <tr data-status="planned"><td class="id">HW5</td><td class="feature">Light sensor</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 h</td><td>Low</td><td class="stars">2</td><td class="stars">0</td><td>~$1</td></tr>
+            <tr data-status="planned"><td class="id">HW6</td><td class="feature">Presence sensor</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">3</td><td class="stars">3</td><td>~$3 — “good morning” brief</td></tr>
+            <tr data-status="planned"><td class="id">HW7</td><td class="feature">RGB LED ring</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low</td><td class="stars">4</td><td class="stars">3</td><td>~$4</td></tr>
+            <tr data-status="planned"><td class="id">HW8</td><td class="feature">Servo (nod, wiggle)</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Med</td><td class="stars">4</td><td class="stars">1</td><td>~$3 — mechanics are hard</td></tr>
+            <tr data-status="planned"><td class="id">HW9</td><td class="feature">Rotary knob (physical humor dial) <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">3–4 h</td><td>Low</td><td class="stars">4</td><td class="stars">1</td><td>~$2</td></tr>
+            <tr data-status="planned"><td class="id">HW10</td><td class="feature">NFC “mode cards” <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Med</td><td class="stars">5</td><td class="stars">3</td><td>~$3 — tap to start Dojo / Acme prep</td></tr>
+            <tr data-status="planned"><td class="id">HW11</td><td class="feature">Battery pack for meetings <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">2</td><td class="stars">2</td><td>~$8</td></tr>
+            <tr data-status="parked"><td class="id">HW12</td><td class="feature">Camera <span class="badge new">New</span></td><td class="status"><span class="badge parked">Parked</span></td><td class="num">1+ week</td><td>High</td><td class="stars">3</td><td class="stars">2</td><td>Privacy — skip for now</td></tr>
+            <tr data-status="planned"><td class="id">HW13</td><td class="feature">Steadier power for loud playback <span class="badge new">New</span></td><td class="status"><span class="badge planned">Planned</span></td><td class="num">½ day</td><td>Low–Med</td><td class="stars">2</td><td class="stars">1</td><td>The screen flashes during loud speech, which points to a supply dip. Add a 470–1000 µF capacitor at the amp supply, or power the amp from its own 5 V source</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="warn">Before buying anything, check your pin budget. Mic, speaker, and screen already use many pins — LED ring and NFC may need careful planning.</p>
+    </section>
+
+    <!-- Gamification -->
+    <section class="phase" id="game">
+      <h2>Gamification and live assist</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Feature</th><th>Status</th><th>Time</th><th>Effort</th><th>Fun</th><th>Sales</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-status="planned"><td class="id">G1</td><td class="feature">Daily scoreboard on screen</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">3</td><td class="stars">4</td><td>Needs F14</td></tr>
+            <tr data-status="planned"><td class="id">G2</td><td class="feature">XP and levels</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1–2 days</td><td>Med</td><td class="stars">4</td><td class="stars">3</td><td>—</td></tr>
+            <tr data-status="planned"><td class="id">G3</td><td class="feature">CRM-triggered celebration</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">2–3 days</td><td>Med</td><td class="stars">5</td><td class="stars">4</td><td>—</td></tr>
+            <tr data-status="parked"><td class="id">G4</td><td class="feature">Multi-bot office</td><td class="status"><span class="badge parked">Parked</span></td><td class="num">1+ week</td><td>High</td><td class="stars">5</td><td class="stars">4</td><td>Needs more than one bot</td></tr>
+            <tr data-status="planned"><td class="id">G5</td><td class="feature">Power Hour</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">1 day</td><td>Low</td><td class="stars">3</td><td class="stars">4</td><td>Timed call blocks</td></tr>
+            <tr data-status="planned"><td class="id">G6</td><td class="feature">Breathing before a big call</td><td class="status"><span class="badge planned">Planned</span></td><td class="num">3–4 h</td><td>Low</td><td class="stars">3</td><td class="stars">2</td><td>—</td></tr>
+            <tr data-status="parked"><td class="id">L1</td><td class="feature">Whisper coach during calls</td><td class="status"><span class="badge parked">Parked</span></td><td class="num">1–2 weeks</td><td>Very high</td><td class="stars">3</td><td class="stars">5</td><td>Needs consent (e.g. WA) — legal caution</td></tr>
+            <tr data-status="parked"><td class="id">L2</td><td class="feature">Talk-to-listen meter</td><td class="status"><span class="badge parked">Parked</span></td><td class="num">~1 week</td><td>High</td><td class="stars">3</td><td class="stars">4</td><td>Same legal caution</td></tr>
+            <tr data-status="parked"><td class="id">L3</td><td class="feature">Filler-word counter</td><td class="status"><span class="badge parked">Parked</span></td><td class="num">3–5 days</td><td>High</td><td class="stars">3</td><td class="stars">3</td><td>STT often strips “um”</td></tr>
+            <tr data-status="parked"><td class="id">L4</td><td class="feature">Tracked keywords</td><td class="status"><span class="badge parked">Parked</span></td><td class="num">3–5 days</td><td>High</td><td class="stars">2</td><td class="stars">3</td><td>Competitor / pricing — legal caution</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Start first -->
+    <section class="phase" id="start">
+      <h2>Which to start first</h2>
+      <p class="goal">Three foundations unlock the most: <strong>MF1 spoken results from the Mac</strong>, <strong>F1 mode switcher</strong>, and <strong>F14 mini backend</strong>. Build them early.</p>
+      <ol>
+        <li><strong>MF1 + M5 / M3</strong> — Eve can answer “what’s next on my calendar?”; finishes the read half of Calendar</li>
+        <li><strong>M4 Move an event</strong> — completes create, read, update, delete on Calendar</li>
+        <li><strong>M29 Timers</strong> and <strong>M33 Shortcuts</strong> — small commands with the biggest reach</li>
+        <li><strong>H1 Deal Bell</strong> — few hours, whole office smiles</li>
+        <li><strong>S1 Objection Dojo</strong> — biggest sales payoff for ~1 day of prompts</li>
+        <li><strong>S4 Voice CRM log</strong> — first feature that saves real time</li>
+      </ol>
+      <p class="callout">Already shipping on this robot: OpenAI Realtime voice loop, touch pad (HW1), OTA (F9), face states with listen / speak / idle, personality traits by voice and dashboard (F5), NestJS + MongoDB server (F14 partial), replies in your spoken language, Mac actions for open app, reminder, and Calendar create and delete (M1, M2, M9, M22).</p>
+    </section>
+
+    <!-- Build order -->
+    <section class="phase" id="order">
+      <h2>Suggested build order</h2>
+      <div class="weeks">
+        <div class="week"><b>Now</b><span><strong>Mac wave 1:</strong> MF1 spoken results, MF4 helper tells the server what it supports, MF5 login start, M5 next meeting, M3 agenda, M4 move event, MF2 spoken confirm for delete</span></div>
+        <div class="week"><b>Mac wave 2</b><span>M29 timers + Pomodoro, M33 Shortcuts, M25 Focus, M23 volume, M10 / M11 reminder dates and list, M13 / M14 notes</span></div>
+        <div class="week"><b>Mac wave 3</b><span>M16 contacts, M20 mail drafts, M17 messages, M35 browser tab, M37 music, M34 URLs and search, MF3 one command list, MF7 action history</span></div>
+        <div class="week"><b>Week 1</b><span>F9 OTA ✅, F1 mode switcher, F3 sounds, F2 faces, F4 fillers, F5 humor dial ✅, H1 Deal Bell — bot worth demoing</span></div>
+        <div class="week"><b>Week 2</b><span>S1 Dojo + S8 negotiation, H5 packs, H3, H4, S10, HW2 button, HW1 touch, F11 mute. Move <strong>F7 latency</strong> here if replies feel slow.</span></div>
+        <div class="week"><b>Week 3</b><span>F14 backend, S4 CRM log, H2 Rejection Collector, S6 pump-up, S2 timer, S7 prep, S13 ROI math</span></div>
+        <div class="week"><b>Week 4</b><span>HW7 LED ring, G1 scoreboard, G5 Power Hour, H12 spin wheel, H8 deal funeral, S5 follow-up drafter</span></div>
+        <div class="week"><b>Month 2</b><span>S19 meeting countdown (needs M3), M8 free-slot finder, M7 repeating events, HW10 NFC cards, G2 XP, H11 theme songs, S9/S11 training, F10 offline</span></div>
+        <div class="week"><b>Month 3+</b><span>F7 latency, S15 pipeline, G3 CRM celebration, H13 boss battle, H14 desk pet, F8 wake word</span></div>
+      </div>
+      <div class="exit">
+        <strong>Maybe never:</strong> G4 multi-bot until teammates want one; L1–L4 live-call features until legal is cleared; HW12 camera; M32 window layout (high cost, low value); sending mail without a human review (use M20 drafts instead).<br />
+        <strong>API bill:</strong> Dojo-style games run long turns — set a daily cap and add F13 early.
+      </div>
+      <p class="warn">Want a sortable spreadsheet next (filter by effort / value, track built vs todo)? Say the word and we’ll add a CSV or Sheet export.</p>
+    </section>
+
+    <footer>
+      Roadmap file: <code>docs/roadmap.html</code>
+      · Mac command syntax: <code>executor/commands.md</code>
+      · How to talk to Eve: <code>docs/user-guide.md</code>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      var buttons = document.querySelectorAll('.filters button');
+      buttons.forEach(function (b) {
+        b.addEventListener('click', function () {
+          var f = b.getAttribute('data-filter');
+          buttons.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+          document.querySelectorAll('tr[data-status]').forEach(function (r) {
+            r.style.display = (f === 'all' || r.getAttribute('data-status') === f) ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

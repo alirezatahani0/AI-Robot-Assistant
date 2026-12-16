@@ -5,6 +5,7 @@ import { EventsService } from "./events.service.js";
 import { EvesService } from "./eves/eves.service.js";
 import { ExecutorHub } from "./executor.hub.js";
 import { InstructionLog } from "./instruction-log.js";
+import { RobotHub } from "./robot-hub.js";
 import { VoiceStatus } from "./voice-status.js";
 import { startVoiceLoop, type VoiceRuntime } from "./voice.js";
 
@@ -20,6 +21,7 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
     @Inject(VoiceStatus) private readonly voiceStatus: VoiceStatus,
     @Inject(InstructionLog) private readonly instructionLog: InstructionLog,
     @Inject(ExecutorHub) private readonly executor: ExecutorHub,
+    @Inject(RobotHub) private readonly robot: RobotHub,
   ) {}
 
   status() {
@@ -35,6 +37,7 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
     this.runtime = startVoiceLoop(
       store,
       this.events,
+      this.robot,
       (voice) => this.voiceStatus.set(voice),
       this.instructionLog,
       (command) => this.executor.run(command),

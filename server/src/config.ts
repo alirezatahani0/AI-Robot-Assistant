@@ -18,15 +18,6 @@ function executorFileToken(): string {
   }
 }
 
-export function resolveEspHost(env: NodeJS.Dict<string> = process.env): string {
-  const explicit = (env.EVE_ESP_HOST || "").trim();
-  if (explicit) return explicit;
-  const shared = (env.ROBOT_ESP_HOST || "").trim();
-  // Older local env still points at the Mac. The live robot is 192.168.0.103.
-  if (!shared || shared === "192.168.0.102" || shared === "192.168.0.101") return "192.168.0.103";
-  return shared;
-}
-
 export const config = {
   port: Number(process.env.PORT || process.env.EVE_PORT || 8787),
   host: process.env.EVE_BIND || "0.0.0.0",
@@ -38,9 +29,8 @@ export const config = {
   mongoUri: (process.env.MONGODB_URI || "mongodb://127.0.0.1:27017").trim(),
   personalityPath:
     process.env.EVE_PERSONALITY_PATH || join(ROOT, "..", "data", "eves", "default.json"),
-  espHost: resolveEspHost(),
-  espPlayPort: Number(process.env.ROBOT_ESP_PLAY_PORT || 8080),
-  espMicPort: Number(process.env.ROBOT_ESP_MIC_PORT || 8081),
+  robotToken: (process.env.ROBOT_TOKEN || "").trim(),
+  robotDiscoveryPort: Number(process.env.ROBOT_DISCOVERY_PORT || 8791),
   espGain: Number(process.env.ROBOT_ESP_GAIN || 0.9),
   micDevice: process.env.EVE_MIC_DEVICE || "0",
   voiceLoop: process.env.EVE_VOICE_LOOP !== "0",

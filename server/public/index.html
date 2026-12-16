@@ -23,6 +23,7 @@
           </div>
           <div class="status">
             <div id="voiceState">voice: idle</div>
+            <div id="robotState">robot: waiting to connect</div>
             <div class="meta" id="updatedAt"></div>
           </div>
         </header>
@@ -50,6 +51,21 @@
       const traitsEl = document.getElementById("traits");
       const savedEl = document.getElementById("saved");
       const voiceEl = document.getElementById("voiceState");
+      const robotEl = document.getElementById("robotState");
+      function showRobot(robot) {
+        robotEl.textContent =
+          robot && robot.connected
+            ? "robot: connected" + (robot.ip ? " (" + robot.ip + ")" : "")
+            : "robot: not connected";
+      }
+      async function pollRobot() {
+        try {
+          const status = await fetch("/api/status").then((r) => r.json());
+          showRobot(status.robot);
+        } catch {
+          robotEl.textContent = "robot: server not reachable";
+        }
+      }
       const updatedEl = document.getElementById("updatedAt");
       let dirty = false;
       let saveTimer = 0;
@@ -119,6 +135,7 @@
         ]);
         render(personality);
         voiceEl.textContent = "voice: " + (status.voice || "idle");
+        showRobot(status.robot);
       }
 
       document.getElementById("saveBtn").addEventListener("click", save);
@@ -142,6 +159,7 @@
       };
 
       refresh();
+      setInterval(pollRobot, 4000);
     </script>
   </body>
 </html>

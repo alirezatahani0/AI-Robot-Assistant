@@ -9,7 +9,10 @@ EVE is the desk robot. You speak to her after touching the pad. The server store
 1. The ESP32 robot is powered and on the same Wi-Fi as the Mac.
 2. MongoDB is running on the Mac.
 3. The EVE server is running: `cd server && npm start`.
-4. The robot microphone is available. This version listens with the robot mic.
+4. `ROBOT_TOKEN` in the repo `.env` matches `ROBOT_TOKEN` in the robot's `secrets.h`.
+5. The robot microphone is available. This version listens with the robot mic.
+
+The robot finds the server and connects by itself, so there is no robot address to set. The dashboard shows **robot: connected** when it has. If it says **not connected**, check that the robot is powered, on the same Wi-Fi, and that the tokens match.
 5. The TTP223 pad is wired: VCC to 3V3, GND to GND, and SIG to GPIO 4.
 
 Open the dashboard:
@@ -168,6 +171,7 @@ For calendar events, Eve asks for the day or time when it is not clear. If you d
 | `OPEN_APP <name>` | Opens the named app, for example `OPEN_APP Safari` |
 | `SET_REMINDER <text>` | Creates a reminder, for example `SET_REMINDER Buy tea` |
 | `SET_CALENDAR_EVENT <title> \| <start> \| <end> \| <alert_minutes>` | Creates a Calendar event with an alert, for example `SET_CALENDAR_EVENT Lunch with Sam \| 2026-12-16T12:00:00 \| 2026-12-16T13:00:00 \| 30` |
+| `DELETE_CALENDAR_EVENT <title> \| <start>` | Deletes a matching Calendar event, for example `DELETE_CALENDAR_EVENT Lunch with Sam \| 2026-12-16T12:00:00` |
 | `OPEN_URL <url>` | Opens that web address in the browser |
 | `OPEN_PATH <path>` | Opens a file or folder at that path |
 | `SEARCH_WEB <query>` | Opens a web search for those words |

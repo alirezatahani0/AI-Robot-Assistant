@@ -1,12 +1,11 @@
 import { config } from "./config.js";
 import type { EventsService } from "./events.service.js";
-import { EspClient } from "./esp.js";
-import { EspMic } from "./esp-mic.js";
 import type { PersonalityStore } from "./personality/store.js";
 import { compileInstructions } from "./personality/compile.js";
 import { InstructionLog } from "./instruction-log.js";
 import type { ExecutorResult } from "./executor.hub.js";
 import { runRealtimeTurn, type TurnPhase } from "./realtime.js";
+import type { RobotHub } from "./robot-hub.js";
 
 export type VoiceRuntime = {
   status: () => { voice: string };
@@ -16,6 +15,7 @@ export type VoiceRuntime = {
 export function startVoiceLoop(
   store: PersonalityStore,
   server: EventsService,
+  robot: RobotHub,
   onVoice?: (voice: string) => void,
   instructionLog?: InstructionLog,
   runMacCommand?: (command: string) => Promise<ExecutorResult>,
@@ -35,23 +35,22 @@ export function startVoiceLoop(
     server.broadcast({ eveId: "default", personality: store.current(), voice });
   };
 
-  const esp = new EspClient(config.espHost, config.espPlayPort, config.espGain);
-  const mic = new EspMic(config.espHost, config.espMicPort);
+  const mic = robot.mic;
 
   const loop = async () => {
     if (!config.openaiKey) {
       setVoice("needs OPENAI_API_KEY");
       return;
     }
-    console.log(`Voice loop: ESP ${config.espHost}  model=${config.model}`);
+    console.log(`Voice loop: waiting for the robot to connect  model=${config.model}`);
     while (!stopped) {
       try {
         setVoice("waiting for touch");
-        await esp.waitForBoot();
+        await robot.waitForTouch();
         if (stopped) break;
         console.log("Touch detected — opening Realtime");
         setVoice("listen");
-        await safeFace(esp, "listen");
+        await safeFace(robot, "listen");
         // runRealtimeTurn holds mic audio until session.updated, then flushes it.
         const result = await runRealtimeTurn({
           apiKey: config.openaiKey,
@@ -66,7 +65,7 @@ export function startVoiceLoop(
           hooks: {
             onPhase: (phase: TurnPhase) => {
               setVoice(phase);
-              void safeFace(esp, phase === "speak" ? "speak" : phase);
+              void safeFace(robot, phase === "speak" ? "speak" : phase);
             },
             onInstructionsRefresh: (refresh) => {
               refreshLive = refresh;
@@ -87,21 +86,21 @@ export function startVoiceLoop(
         if (result.skipped) {
           console.log(`Turn skipped: ${result.reason}`);
           setVoice("idle");
-          await safeFace(esp, "idle");
+          await safeFace(robot, "idle");
           continue;
         }
         setVoice("speak");
-        await safeFace(esp, "speak");
-        await esp.playPcm24(result.audio);
+        await safeFace(robot, "speak");
+        await robot.playPcm24(result.audio);
         if (result.transcript) console.log(`EVE: ${result.transcript}`);
         setVoice("idle");
-        await safeFace(esp, "idle");
+        await safeFace(robot, "idle");
       } catch (err) {
         refreshLive = null;
         mic.stop();
         console.error(`Voice loop error: ${String(err)}`);
         setVoice("error");
-        await safeFace(esp, "idle");
+        await safeFace(robot, "idle");
         await sleep(1000);
       }
     }
@@ -118,9 +117,9 @@ export function startVoiceLoop(
   };
 }
 
-async function safeFace(esp: EspClient, state: string): Promise<void> {
+async function safeFace(robot: RobotHub, state: string): Promise<void> {
   try {
-    await esp.setFace(state);
+    await robot.setFace(state);
   } catch (err) {
     console.error(`Face ${state} skipped: ${String(err)}`);
   }
