@@ -14,8 +14,14 @@ SYSTEM_PYTHON = "/usr/bin/python3"
 BREW_PYTHON = "/opt/homebrew/bin/python3.14"
 
 
+def config_path() -> Path:
+    """The packaged Mac app keeps its settings in Application Support and says so with EVE_EXECUTOR_CONFIG."""
+    override = os.environ.get("EVE_EXECUTOR_CONFIG", "").strip()
+    return Path(override) if override else HERE / "config.json"
+
+
 def load_config() -> tuple[str, str]:
-    path = HERE / "config.json"
+    path = config_path()
     data = json.loads(path.read_text()) if path.exists() else {}
     server = str(data.get("server") or "").strip() or DEFAULT_SERVER
     token = str(data.get("token") or "").strip()
@@ -33,7 +39,8 @@ def save_config(server: str, token: str) -> None:
         raise RuntimeError("executor token is required")
     if not server.startswith("wss://"):
         raise RuntimeError("executor server must use wss://")
-    path = HERE / "config.json"
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"server": server, "token": token}, indent=2) + "\n")
 
 
