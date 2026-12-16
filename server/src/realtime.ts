@@ -5,6 +5,8 @@ import { compileInstructions } from "./personality/compile.js";
 import type { PersonalityStore } from "./personality/store.js";
 import { applyMacCommand, MAC_TOOLS } from "./mac-command.js";
 import { PERSONALITY_TOOLS, applyPersonalityTool } from "./personality/tools.js";
+import { COACH_TOOLS, COACH_TOOL_NAMES, applyCoachTool, type CoachContext } from "./coach/tools.js";
+import type { CoachStore } from "./coach/store.js";
 import type { ExecutorResult } from "./executor.hub.js";
 export type MicCapture = {
   start: (onPcm: (chunk: Buffer) => void) => void;
@@ -67,6 +69,7 @@ export type RealtimeTurnResult = {
   transcript: string;
   skipped: boolean;
   reason?: string;
+  usage?: { inputTokens: number; outputTokens: number };
 };
 
 type LiveHooks = {
@@ -85,6 +88,10 @@ export async function runRealtimeTurn(options: {
   maxTurnSec: number;
   noSpeechSec: number;
   runMacCommand?: (command: string) => Promise<ExecutorResult>;
+  coach?: CoachStore;
+  coachContext?: CoachContext;
+  /** Extra instructions added after the personality, for example the coach context. */
+  instructionsExtra?: () => string;
   hooks?: LiveHooks;
 }): Promise<RealtimeTurnResult> {
   const client = new OpenAI({ apiKey: options.apiKey });
@@ -98,6 +105,10 @@ export async function runRealtimeTurn(options: {
   let pendingTools = 0;
   let sawAudio = false;
   let responseFinished = false;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  const buildInstructions = () =>
+    compileInstructions(options.store.current(), options.instructionsExtra?.() ?? "");
   const pipe = new RealtimeMicPipe((chunk) => {
     if (done) return;
     send({
@@ -149,10 +160,10 @@ export async function runRealtimeTurn(options: {
   // Hold every mic chunk, including preroll, until the session accepts our format.
   flushAudioOnSessionUpdated(rt, pipe);
 
-  sendInstructions(compileInstructions(options.store.current()), {
+  sendInstructions(buildInstructions(), {
     model: options.model,
     output_modalities: ["audio"],
-    tools: [...PERSONALITY_TOOLS, ...MAC_TOOLS],
+    tools: [...PERSONALITY_TOOLS, ...MAC_TOOLS, ...(options.coach ? COACH_TOOLS : [])],
     tool_choice: "auto",
     audio: {
       input: {
@@ -246,6 +257,9 @@ export async function runRealtimeTurn(options: {
         return;
       }
       if (type === "response.done") {
+        const used = (event as { response?: { usage?: { input_tokens?: number; output_tokens?: number } } }).response?.usage;
+        inputTokens += Number(used?.input_tokens) || 0;
+        outputTokens += Number(used?.output_tokens) || 0;
         if (pendingTools > 0) return;
         if (!sawAudio && pendingTools === 0) {
           // Tool-only response: wait for the follow-up spoken confirmation.
@@ -278,6 +292,7 @@ export async function runRealtimeTurn(options: {
       transcript: transcriptParts.join(""),
       skipped: true,
       reason: errorMessage || "No speech detected before timeout — touch the pad and speak.",
+      usage: { inputTokens, outputTokens },
     };
   }
   return {
@@ -285,6 +300,7 @@ export async function runRealtimeTurn(options: {
     transcript: transcriptParts.join("").trim(),
     skipped: false,
     reason: errorMessage,
+    usage: { inputTokens, outputTokens },
   };
 
   async function handleTool(event: {
@@ -300,10 +316,16 @@ export async function runRealtimeTurn(options: {
     } catch {
       args = {};
     }
+    const isCoach = COACH_TOOL_NAMES.has(name) && options.coach !== undefined;
     const result =
       name === "run_mac_command"
         ? await applyMacCommand(args.command, options.runMacCommand, args.confirmed === true)
-        : await applyPersonalityTool(options.store, name, args);
+        : isCoach
+          ? await applyCoachTool(options.coach!, name, args, {
+              personality: options.store,
+              ...(options.coachContext ?? {}),
+            })
+          : await applyPersonalityTool(options.store, name, args);
     send({
       type: "conversation.item.create",
       item: {
@@ -313,7 +335,7 @@ export async function runRealtimeTurn(options: {
       },
     });
     if (name !== "run_mac_command") {
-      refreshInstructions(compileInstructions(options.store.current()));
+      refreshInstructions(buildInstructions());
     }
     send({ type: "response.create" });
   }

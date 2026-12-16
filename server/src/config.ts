@@ -32,6 +32,8 @@ export const config = {
   robotToken: (process.env.ROBOT_TOKEN || "").trim(),
   robotDiscoveryPort: Number(process.env.ROBOT_DISCOVERY_PORT || 8791),
   espGain: Number(process.env.ROBOT_ESP_GAIN || 0.9),
+  priceInPerMillion: Number(process.env.ROBOT_PRICE_IN_PER_MILLION || 0),
+  priceOutPerMillion: Number(process.env.ROBOT_PRICE_OUT_PER_MILLION || 0),
   micDevice: process.env.EVE_MIC_DEVICE || "0",
   voiceLoop: process.env.EVE_VOICE_LOOP !== "0",
   silenceMs: Number(process.env.ROBOT_REALTIME_SILENCE_MS || 600),

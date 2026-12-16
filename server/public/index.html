@@ -30,6 +30,13 @@
         </header>
         <section class="grid" id="traits"></section>
         <section>
+          <h2>Coach</h2>
+          <div class="meta">Mode, score and usage. Eve can also change the mode by voice.</div>
+          <label>Mode <select id="coachMode"></select></label>
+          <div id="coachScore" class="meta"></div>
+          <div id="coachUsage" class="meta"></div>
+        </section>
+        <section>
           <h2>Mac actions</h2>
           <div class="meta">The last commands Eve ran on this Mac, newest first.</div>
           <ul id="macHistory"></ul>
@@ -94,6 +101,40 @@
           robotEl.textContent = "robot: server not reachable";
         }
       }
+      const modeEl = document.getElementById("coachMode");
+      async function pollCoach() {
+        try {
+          const coach = await fetch("/api/coach").then((r) => r.json());
+          if (!modeEl.options.length) {
+            coach.modes.forEach((mode) => {
+              const option = document.createElement("option");
+              option.value = mode.id;
+              option.textContent = mode.name;
+              option.title = mode.summary;
+              modeEl.appendChild(option);
+            });
+          }
+          if (document.activeElement !== modeEl) modeEl.value = coach.mode;
+          const s = coach.score;
+          document.getElementById("coachScore").textContent =
+            "level " + s.level + ", " + s.xp + " XP, " + s.wins + " wins, " + s.deals + " deals, " + s.rejections + " rejections";
+          const u = coach.usage;
+          const cost = u.priced ? ", about $" + u.total.cost.toFixed(2) : "";
+          document.getElementById("coachUsage").textContent =
+            "today " + u.today.turns + " turns, total " + u.total.turns + " turns, " +
+            (u.total.inputTokens + u.total.outputTokens) + " tokens" + cost;
+        } catch {
+          document.getElementById("coachScore").textContent = "coach: not available";
+        }
+      }
+      modeEl.addEventListener("change", async () => {
+        await fetch("/api/coach/mode", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ mode: modeEl.value }),
+        });
+        pollCoach();
+      });
       const updatedEl = document.getElementById("updatedAt");
       let dirty = false;
       let saveTimer = 0;
@@ -188,7 +229,9 @@
       };
 
       refresh();
+      pollCoach();
       setInterval(pollRobot, 4000);
+      setInterval(pollCoach, 8000);
     </script>
   </body>
 </html>

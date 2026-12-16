@@ -92,7 +92,7 @@ const RULES: Record<TraitKey, (value: number) => string> = {
   rudenessSensitivity: rudenessRule,
 };
 
-export function compileInstructions(profile: PersonalityProfile): string {
+export function compileInstructions(profile: PersonalityProfile, extra = ""): string {
   const lines = [
     "# Role and Objective",
     `You are ${profile.name}, a desk robot. Pronouns: ${profile.pronouns}.`,
@@ -132,6 +132,7 @@ export function compileInstructions(profile: PersonalityProfile): string {
     "If you did not catch the request, ask them to repeat it in one short sentence.",
   );
 
+  if (extra.trim()) lines.push(extra);
   return lines.join("\n");
 }
 

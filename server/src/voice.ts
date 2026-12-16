@@ -6,6 +6,9 @@ import { InstructionLog } from "./instruction-log.js";
 import type { ExecutorResult } from "./executor.hub.js";
 import { runRealtimeTurn, type TurnPhase } from "./realtime.js";
 import type { RobotHub } from "./robot-hub.js";
+import { compileCoachContext } from "./coach/context.js";
+import { soundPcm24 } from "./coach/sounds.js";
+import type { CoachStore } from "./coach/store.js";
 
 export type VoiceRuntime = {
   status: () => { voice: string };
@@ -19,13 +22,19 @@ export function startVoiceLoop(
   onVoice?: (voice: string) => void,
   instructionLog?: InstructionLog,
   runMacCommand?: (command: string) => Promise<ExecutorResult>,
+  extras: { coach?: CoachStore } = {},
 ): VoiceRuntime {
+  const coach = extras.coach;
+  const coachText = () => (coach ? compileCoachContext(coach, new Date()) : "");
+  const saved = coach?.savedGain();
+  if (saved) robot.setGain(saved);
+
   let voice = "idle";
   let stopped = false;
   let refreshLive: ((instructions: string) => void) | null = null;
 
   store.onChange((profile) => {
-    refreshLive?.(compileInstructions(profile));
+    refreshLive?.(compileInstructions(profile, coachText()));
     server.broadcast({ eveId: "default", personality: profile, voice });
   });
 
@@ -49,8 +58,10 @@ export function startVoiceLoop(
         await robot.waitForTouch();
         if (stopped) break;
         console.log("Touch detected — opening Realtime");
+        const firstToday = coach?.beginTurn() ?? false;
         setVoice("listen");
         await safeFace(robot, "listen");
+        if (firstToday) await playSound(robot, "theme");
         // runRealtimeTurn holds mic audio until session.updated, then flushes it.
         const result = await runRealtimeTurn({
           apiKey: config.openaiKey,
@@ -62,6 +73,13 @@ export function startVoiceLoop(
           maxTurnSec: config.maxTurnSec,
           noSpeechSec: config.noSpeechSec,
           runMacCommand,
+          coach,
+          coachContext: {
+            robot,
+            pricePerMillionIn: config.priceInPerMillion,
+            pricePerMillionOut: config.priceOutPerMillion,
+          },
+          instructionsExtra: coachText,
           hooks: {
             onPhase: (phase: TurnPhase) => {
               setVoice(phase);
@@ -83,6 +101,9 @@ export function startVoiceLoop(
           },
         });
         refreshLive = null;
+        if (coach && result.usage && (result.usage.inputTokens || result.usage.outputTokens)) {
+          coach.recordUsage(result.usage.inputTokens, result.usage.outputTokens);
+        }
         if (result.skipped) {
           console.log(`Turn skipped: ${result.reason}`);
           setVoice("idle");
@@ -93,6 +114,10 @@ export function startVoiceLoop(
         await safeFace(robot, "speak");
         await robot.playPcm24(result.audio);
         if (result.transcript) console.log(`EVE: ${result.transcript}`);
+        if (coach) {
+          coach.recordReply(result.transcript);
+          for (const name of coach.takeSounds()) await playSound(robot, name);
+        }
         setVoice("idle");
         await safeFace(robot, "idle");
       } catch (err) {
@@ -115,6 +140,16 @@ export function startVoiceLoop(
       mic.stop();
     },
   };
+}
+
+async function playSound(robot: RobotHub, name: string): Promise<void> {
+  const pcm = soundPcm24(name);
+  if (!pcm) return;
+  try {
+    await robot.playPcm24(pcm);
+  } catch (err) {
+    console.error(`Sound ${name} skipped: ${String(err)}`);
+  }
 }
 
 async function safeFace(robot: RobotHub, state: string): Promise<void> {

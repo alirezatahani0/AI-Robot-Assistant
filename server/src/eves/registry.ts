@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { CoachStore } from "../coach/store.js";
 import { DEFAULT_PERSONALITY } from "../personality/defaults.js";
 import { profileFromDoc } from "../personality/document.js";
 import type { EveRepository } from "../personality/repository.js";
@@ -13,6 +14,7 @@ export type EveRecord = {
   id: string;
   name: string;
   store: PersonalityStore;
+  coach: CoachStore;
 };
 
 export class EveRegistry {
@@ -57,10 +59,13 @@ export class EveRegistry {
     for (const row of rows) {
       const store = new PersonalityStore(row.id, this.repo);
       const profile = await store.load();
+      const coach = CoachStore.forEve(join(this.dataDir, "eves"), row.id);
+      await coach.load();
       this.eves.set(row.id, {
         id: row.id,
         name: profile.name || row.name,
         store,
+        coach,
       });
     }
     return this.list();

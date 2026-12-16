@@ -1,19 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
 import { Body, Controller, Headers, HttpStatus, Inject, Post, Res } from "@nestjs/common";
 import type { Response } from "express";
 
 import { config } from "./config.js";
 import { validateExecutorCommand } from "./executor.command.js";
 import { ExecutorHub } from "./executor.hub.js";
-
-function sessionOk(given: string | undefined): boolean {
-  const expected = (process.env.EVE_SESSION_TOKEN || config.sessionToken).trim();
-  if (!given || !expected) return false;
-  const left = Buffer.from(given);
-  const right = Buffer.from(expected);
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
-}
+import { sessionOk } from "./session-auth.js";
 
 function logCommand(accepted: boolean, command: string, status: string): void {
   const stamp = new Date().toISOString();

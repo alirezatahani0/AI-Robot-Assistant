@@ -33,7 +33,8 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
       this.voiceStatus.set("idle");
       return;
     }
-    const store = this.eves.defaultEve().store;
+    const eve = this.eves.defaultEve();
+    const store = eve.store;
     this.runtime = startVoiceLoop(
       store,
       this.events,
@@ -41,6 +42,7 @@ export class VoiceService implements OnModuleInit, OnModuleDestroy {
       (voice) => this.voiceStatus.set(voice),
       this.instructionLog,
       (command) => this.executor.run(command),
+      { coach: eve.coach },
     );
   }
 

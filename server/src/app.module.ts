@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import type { MongoClient } from "mongodb";
 
+import { CoachController } from "./coach/coach.controller.js";
 import { config } from "./config.js";
 import { DashboardController } from "./dashboard.controller.js";
 import { EventsService } from "./events.service.js";
@@ -29,7 +30,7 @@ export type AppModuleOptions = {
 
 export function createAppModule(options: AppModuleOptions) {
   @Module({
-    controllers: [EvesController, DashboardController, ExecutorController],
+    controllers: [EvesController, DashboardController, ExecutorController, CoachController],
     providers: [
       EventsService,
       ExecutorHub,

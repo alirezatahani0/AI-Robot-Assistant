@@ -45,7 +45,7 @@ function sleep(ms: number): Promise<void> {
 
 export class RobotHub {
   private readonly token: string;
-  private readonly gain: number;
+  private gain: number;
   private readonly helloTimeoutMs: number;
   private readonly pingMs: number;
   private wss: WebSocketServer | null = null;
@@ -84,6 +84,14 @@ export class RobotHub {
 
   connected(): boolean {
     return this.socket !== null && this.socket.readyState === this.socket.OPEN;
+  }
+
+  getGain(): number {
+    return this.gain;
+  }
+
+  setGain(gain: number): void {
+    if (Number.isFinite(gain)) this.gain = Math.max(0.3, Math.min(4, gain));
   }
 
   status(): RobotStatus {
