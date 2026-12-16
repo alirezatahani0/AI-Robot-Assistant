@@ -55,6 +55,22 @@
   [
    "LIST_REMINDERS",
    "LIST_REMINDERS"
+  ],
+  [
+   "CREATE_NOTE Shopping | Milk, eggs and bread",
+   "CREATE_NOTE Shopping | Milk, eggs and bread"
+  ],
+  [
+   "APPEND_NOTE Shopping | Add tea",
+   "APPEND_NOTE Shopping | Add tea"
+  ],
+  [
+   "READ_NOTE Shopping",
+   "READ_NOTE Shopping"
+  ],
+  [
+   "SEARCH_NOTES milk",
+   "SEARCH_NOTES milk"
   ]
  ],
  "invalid": [
@@ -93,6 +109,18 @@
   "FIND_FREE_TIME 2026-12-17T09:00:00 | 2026-12-17T17:00:00 | 2",
   "FIND_FREE_TIME 2026-12-17T09:00:00 | 2026-12-17T17:00:00 | 9999",
   "FIND_FREE_TIME 2026-12-01T09:00:00 | 2026-12-30T17:00:00 | 30",
-  "LIST_REMINDERS all"
+  "LIST_REMINDERS all",
+  "CREATE_NOTE Shopping",
+  "CREATE_NOTE | text",
+  "CREATE_NOTE Shopping | ",
+  "CREATE_NOTE Shopping | <script>alert(1)</script>",
+  "CREATE_NOTE Shop/ping | text",
+  "CREATE_NOTE Shopping | $(id)",
+  "APPEND_NOTE Shopping",
+  "APPEND_NOTE Shopping | a | b",
+  "READ_NOTE",
+  "READ_NOTE ../../etc/passwd",
+  "SEARCH_NOTES",
+  "SEARCH_NOTES a; id"
  ]
 }

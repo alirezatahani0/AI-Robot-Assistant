@@ -18,6 +18,10 @@ export const MAC_SYNTAX: string[] = [
   "UPDATE_CALENDAR_EVENT <title> | <old_start> | <new_title> | <new_start> | <new_end>",
   "FIND_FREE_TIME <start> | <end> | <minutes>",
   "LIST_REMINDERS",
+  "CREATE_NOTE <title> | <text>",
+  "APPEND_NOTE <title> | <text>",
+  "READ_NOTE <title>",
+  "SEARCH_NOTES <words>",
 ];
 
 export const MAC_RULES: string[] = [
@@ -28,4 +32,5 @@ export const MAC_RULES: string[] = [
   "To move or rename an event, call UPDATE_CALENDAR_EVENT with the current title and start, the new title (the same title if it is not renamed), and the new start and end. Ask for anything unclear first.",
   "To find when the user is free, call FIND_FREE_TIME with the window to search and the length in minutes, then offer the first slots.",
   "To read open reminders, call LIST_REMINDERS.",
+  "To make a note, call CREATE_NOTE with a short title and the text. To add to an existing note, call APPEND_NOTE with its exact title. To read one aloud, call READ_NOTE. To find notes, call SEARCH_NOTES with a word from the title. Notes accept plain words only, with no angle brackets or slashes.",
 ];

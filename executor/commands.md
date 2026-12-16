@@ -58,6 +58,15 @@ macOS has no direct switch for Do Not Disturb, so Focus needs two Shortcuts you 
 | Find free time | `FIND_FREE_TIME <start> \| <end> \| <minutes>` | Returns up to 6 gaps of at least that length, between the two times. | Window at most 14 days. `minutes`: 5 to 480 |
 | List reminders | `LIST_REMINDERS` | Returns up to 15 open reminders. | None |
 
+## Notes
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Create a note | `CREATE_NOTE <title> \| <text>` | Makes a new note with the title as its heading. | Plain words only. No `<`, `>`, `/`, or `\` |
+| Add to a note | `APPEND_NOTE <title> \| <text>` | Adds a line to the note with that exact title. | Same limits |
+| Read a note | `READ_NOTE <title>` | Returns the first 500 characters of the note. | Exact title |
+| Search notes | `SEARCH_NOTES <words>` | Returns up to 10 note titles containing the words. | Searches titles only |
+
 ## Additional commands
 
 These actions are defined here and are not implemented in the helper yet.

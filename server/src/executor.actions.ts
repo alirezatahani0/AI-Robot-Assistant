@@ -139,3 +139,16 @@ ACTIONS.FIND_FREE_TIME = {
 };
 
 ACTIONS.LIST_REMINDERS = { takesArgs: false, timeoutMs: SLOW_CALENDAR_MS, parse: noArgs };
+
+function titleAndText(body: string): string | null {
+  const parts = splitFields(body, 2);
+  if (!parts) return null;
+  const title = plainText(parts[0]);
+  const text = plainText(parts[1]);
+  return title && text ? `${title} | ${text}` : null;
+}
+
+ACTIONS.CREATE_NOTE = { takesArgs: true, parse: titleAndText };
+ACTIONS.APPEND_NOTE = { takesArgs: true, parse: titleAndText };
+ACTIONS.READ_NOTE = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body) };
+ACTIONS.SEARCH_NOTES = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body) };

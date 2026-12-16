@@ -45,3 +45,13 @@ Focus needs a one-time setup. In the Shortcuts app, create two Shortcuts: `Eve F
 | "Find me 30 free minutes this week" | Eve lists the first free slots (slow: up to about 10 seconds). |
 | "What are my open reminders?" | Eve reads your open reminders. |
 | "Remind me to buy tea" then "What are my reminders?" | Buy tea is in the list. |
+
+## Batch 4: Notes
+
+| Say | Expect |
+| --- | --- |
+| "Make a note called Shopping saying milk eggs and bread" | A note titled Shopping appears in Notes. |
+| "Add tea to my Shopping note" | The note gets a new line with tea. |
+| "Read me my Shopping note" | Eve reads the note aloud. |
+| "Do I have any notes about shopping?" | Eve names the matching notes. |
+| "Read my note called Banana" | Eve says there is no such note. |
