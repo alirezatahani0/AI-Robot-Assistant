@@ -18,7 +18,6 @@
 #include <Fonts/FreeSansBold18pt7b.h>
 #include <Fonts/FreeSansBold24pt7b.h>
 #include "secrets.h"
-#include "wifi_connected_pcm.h"
 #include "face_player.h"  // pre-rendered full-face images and transition animations
 #include "face_test_flow.h"
 #include "eve_link.h"  // robot -> server connection (touch, mic, face, reply audio)
@@ -1496,12 +1495,8 @@ void setup() {
   g_mic_ok = mic_begin();
   g_spk_ok = speaker_begin();
 
-  if (g_spk_ok && WiFi.status() == WL_CONNECTED) {
-    // Spoken confirmation on the amp (baked PCM from macOS say).
-    speaker_write_mono(WIFI_CONNECTED_PCM, WIFI_CONNECTED_PCM_LEN);
-    int16_t z[128] = {0};
-    speaker_write_mono(z, 128);
-  } else if (g_spk_ok) {
+  // Wi-Fi up: stay quiet. The server greets with a stored phrase once the link is up.
+  if (g_spk_ok && WiFi.status() != WL_CONNECTED) {
     speaker_beep(440.0f, 120);
   }
 
