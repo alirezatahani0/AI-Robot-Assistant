@@ -27,7 +27,7 @@ export type Category = (typeof CATEGORIES)[number];
 export const PHRASES: Record<Category, Record<Lang, string[]>> = {
   welcome: {
     en: ["Hi, I'm Eve. Ready when you are.", "Hello! Eve here. Touch me when you want to talk.", "Good to see you. Let's get going."],
-    fa: ["سلام، من ایو هستم. هر وقت آماده بودی بگو.", "سلام! ایو اینجاست. برای حرف زدن، روی پد لمسی بزن."],
+    fa: ["سلام، من Eve هستم. هر وقت آماده بودی بگو.", "سلام! Eve اینجاست. هر وقت کاری داشتی صدام کن."],
   },
   connected: {
     en: ["I'm back online.", "Connected. All good.", "And we're live again."],
@@ -59,7 +59,7 @@ export const PHRASES: Record<Category, Record<Lang, string[]>> = {
   },
   didnt_hear: {
     en: ["I didn't catch that. Touch me and try again.", "Sorry, I didn't hear anything. Try once more."],
-    fa: ["متوجه نشدم. دوباره روی پد لمسی بزن و بگو.", "ببخشید، چیزی نشنیدم. یه بار دیگه امتحان کن."],
+    fa: ["متوجه نشدم. یه بار دیگه بگو.", "ببخشید، چیزی نشنیدم. یه بار دیگه امتحان کن."],
   },
   error_generic: {
     en: ["Oops, something went wrong. Please try again.", "That didn't work. Try again in a moment."],
@@ -79,7 +79,7 @@ export const PHRASES: Record<Category, Record<Lang, string[]>> = {
   },
   sleep: {
     en: ["Going to sleep. Touch me when you need me.", "Nap time. Touch me to wake me up."],
-    fa: ["می‌رم بخوابم. هر وقت لازم شدم، روی پد لمسی بزن.", "وقت خوابه. برای بیدار کردنم، روی پد لمسی بزن."],
+    fa: ["می‌رم بخوابم. هر وقت لازم شدم، صدام کن.", "وقت خوابه. هر وقت لازم شدم، صدام کن."],
   },
 };
 

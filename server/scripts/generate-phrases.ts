@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import OpenAI from "openai";
 
 import { generatePhrases } from "../src/phrases/generate.js";
+import { STYLE, TEMPO, tidy } from "./phrase-voice.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: join(here, "..", ".env"), quiet: true });
@@ -21,17 +22,6 @@ const lang = args.includes("--lang") ? (args[args.indexOf("--lang") + 1] as "en"
 const voice = process.env.ROBOT_PHRASE_VOICE || process.env.ROBOT_REALTIME_VOICE || "marin";
 const client = new OpenAI({ apiKey: key });
 
-const STYLE: Record<string, string> = {
-  en: "Voice of Eve, a warm, quick, playful desk robot. Natural and short. Do not add any words.",
-  fa:
-    "Voice of Eve, a warm, quick, playful desk robot. Speak as a native Persian (Farsi) speaker born and raised in Tehran, " +
-    "in casual spoken Tehrani Persian (لهجه تهرانی). Use authentic Persian phonetics: " +
-    "a tapped/trilled 'r', the uvular 'gh/q' sound (ق، غ), the 'kh' sound (خ), a glottal stop for ع and ئ, " +
-    "crisp Persian vowels, and natural Persian rhythm, stress and intonation. " +
-    "Absolutely no English or American accent, no foreign accent, no English-style 'r' or vowels. " +
-    "Sound like a young woman chatting naturally in Tehran. Short and natural. Do not add any words.",
-};
-
 const result = await generatePhrases({
   dir: join(here, "..", "assets", "phrases"),
   force: args.includes("--force"),
@@ -46,7 +36,7 @@ const result = await generatePhrases({
       instructions: STYLE[lang],
       response_format: "pcm",
     });
-    return Buffer.from(await response.arrayBuffer());
+    return tidy(Buffer.from(await response.arrayBuffer()), TEMPO[lang] ?? 1);
   },
 });
 console.log(`Done: ${result.made} made, ${result.kept} kept, ${result.failed.length} failed.`);

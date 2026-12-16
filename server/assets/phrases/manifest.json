@@ -26,14 +26,14 @@
       "id": "welcome_1",
       "category": "welcome",
       "lang": "fa",
-      "text": "سلام، من ایو هستم. هر وقت آماده بودی بگو.",
+      "text": "سلام، من Eve هستم. هر وقت آماده بودی بگو.",
       "file": "fa/welcome_1.wav"
     },
     {
       "id": "welcome_2",
       "category": "welcome",
       "lang": "fa",
-      "text": "سلام! ایو اینجاست. برای حرف زدن، روی پد لمسی بزن.",
+      "text": "سلام! Eve اینجاست. هر وقت کاری داشتی صدام کن.",
       "file": "fa/welcome_2.wav"
     },
     {
@@ -362,7 +362,7 @@
       "id": "didnt_hear_1",
       "category": "didnt_hear",
       "lang": "fa",
-      "text": "متوجه نشدم. دوباره روی پد لمسی بزن و بگو.",
+      "text": "متوجه نشدم. یه بار دیگه بگو.",
       "file": "fa/didnt_hear_1.wav"
     },
     {
@@ -502,14 +502,14 @@
       "id": "sleep_1",
       "category": "sleep",
       "lang": "fa",
-      "text": "می‌رم بخوابم. هر وقت لازم شدم، روی پد لمسی بزن.",
+      "text": "می‌رم بخوابم. هر وقت لازم شدم، صدام کن.",
       "file": "fa/sleep_1.wav"
     },
     {
       "id": "sleep_2",
       "category": "sleep",
       "lang": "fa",
-      "text": "وقت خوابه. برای بیدار کردنم، روی پد لمسی بزن.",
+      "text": "وقت خوابه. هر وقت لازم شدم، صدام کن.",
       "file": "fa/sleep_2.wav"
     }
   ]
