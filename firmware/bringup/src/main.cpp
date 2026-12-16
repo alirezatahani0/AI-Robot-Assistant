@@ -17,6 +17,7 @@
 #include <Fonts/FreeSansBold12pt7b.h>
 #include <Fonts/FreeSansBold18pt7b.h>
 #include <Fonts/FreeSansBold24pt7b.h>
+#include <Fonts/FreeMonoBold18pt7b.h>
 #include "secrets.h"
 #include "face_player.h"  // pre-rendered full-face images and transition animations
 #include "face_test_flow.h"
@@ -292,7 +293,93 @@ static void link_play_end() {
   eve_link_send_play_done();
 }
 
-static const EveLinkHooks g_link_hooks = {link_face, link_mic, link_play_begin, link_play_data, link_play_end};
+// ---- Lines the robot says by itself when Wi-Fi or the server is gone ----
+// The clips are 16 kHz mono 8-bit mu-law files in SPIFFS (/phrases/<name>_<lang>.ul), made by `npm run robot-phrases`
+// in server/ and flashed with `pio run -t uploadfs`. The server tells us which language Eve is speaking.
+static char g_lang[3] = "en";
+static uint32_t g_link_lost_at = 0;  // when the server link dropped (0 = nothing to report)
+
+static void link_lang(const char* code) {
+  if (strcmp(code, "en") == 0 || strcmp(code, "fa") == 0) {
+    g_lang[0] = code[0];
+    g_lang[1] = code[1];
+    g_lang[2] = '\0';
+  }
+}
+
+static void link_lost() {
+  g_link_lost_at = millis() | 1;  // never 0
+}
+
+// G.711 mu-law byte to 16-bit sample.
+static int16_t ulaw_to_pcm(uint8_t byte) {
+  byte = (uint8_t)~byte;
+  int t = (((int)(byte & 0x0F)) << 3) + 0x84;
+  t <<= (byte & 0x70) >> 4;
+  return (int16_t)((byte & 0x80) ? (0x84 - t) : (t - 0x84));
+}
+
+static void play_phrase(const char* name) {
+  // Not while a reply or the mic is running: the speaker and the mic share the audio path.
+  if (!g_spk_ok || !g_face_fs_ok || g_play_active || g_mic_stream) return;
+  char path[48];
+  snprintf(path, sizeof(path), "/phrases/%s_%s.ul", name, g_lang);
+  if (!SPIFFS.exists(path)) snprintf(path, sizeof(path), "/phrases/%s_en.ul", name);
+  File file = SPIFFS.open(path, "r");
+  if (!file) {
+    Serial.printf("PHRASE: %s missing (run uploadfs)\n", path);
+    return;
+  }
+  Serial.printf("PHRASE: %s\n", path);
+  static uint8_t raw[256];
+  static int16_t buf[256];
+  while (file.available() > 0) {
+    const size_t got = file.read(raw, sizeof(raw));
+    if (got == 0) break;
+    for (size_t i = 0; i < got; ++i) buf[i] = ulaw_to_pcm(raw[i]);
+    speaker_write_mono(buf, (int)got);
+  }
+  int16_t z[128] = {0};
+  speaker_write_mono(z, 128);
+  file.close();
+}
+
+// Says "Wi-Fi lost" / "server lost" / "Wi-Fi connected" after the change has lasted a few seconds.
+static void phrase_tick() {
+  static constexpr uint32_t SETTLE_MS = 3000;
+  static bool had_wifi = false;
+  static bool wifi_down = false;
+  static bool wifi_lost_said = false;
+  static uint32_t wifi_down_at = 0;
+  const uint32_t now = millis();
+  const bool wifi = WiFi.status() == WL_CONNECTED;
+  if (wifi) {
+    if (wifi_down && wifi_lost_said) play_phrase("wifi_connected");
+    wifi_down = false;
+    wifi_lost_said = false;
+    had_wifi = true;
+  } else if (had_wifi) {
+    if (!wifi_down) {
+      wifi_down = true;
+      wifi_down_at = now;
+    } else if (!wifi_lost_said && now - wifi_down_at >= SETTLE_MS) {
+      wifi_lost_said = true;
+      g_link_lost_at = 0;  // the Wi-Fi line already covers it
+      play_phrase("wifi_lost");
+    }
+  }
+  if (g_link_lost_at != 0) {
+    if (!wifi || eve_link_connected()) {
+      g_link_lost_at = 0;
+    } else if (now - g_link_lost_at >= SETTLE_MS) {
+      g_link_lost_at = 0;
+      play_phrase("server_lost");
+    }
+  }
+}
+
+static const EveLinkHooks g_link_hooks = {link_face,      link_mic,  link_play_begin, link_play_data,
+                                          link_play_end, link_lang, link_lost};
 
 // While the server has the mic on, send the robot mic in small frames.
 static void mic_stream_tick() {
@@ -541,15 +628,16 @@ static void draw_status2(const char* a, const char* b) {
   tft.setFont(nullptr);
 }
 
-// ---- Wi-Fi setup screen: a QR code for the phone, plus the same codes as text ----
+// ---- Wi-Fi setup screens: page 1 is a QR code, page 2 is the same codes in big letters ----
 static constexpr int QR_SCALE = 4;   // screen pixels per QR module
 static constexpr int QR_QUIET = 4;   // blank modules around the code
 static constexpr int QR_X = 6;
+static constexpr int NOTE_TOP = 214;  // status strip at the bottom of both pages
 
 static void qr_draw_cb(esp_qrcode_handle_t qr) {
   const int n = esp_qrcode_get_size(qr);
   const int box = (n + 2 * QR_QUIET) * QR_SCALE;
-  const int by = (H - box) / 2;
+  const int by = max(0, (NOTE_TOP - box) / 2);
   tft.fillRect(QR_X, by, box, box, 0xFFFF);
   for (int y = 0; y < n; ++y) {
     for (int x = 0; x < n; ++x) {
@@ -561,8 +649,7 @@ static void qr_draw_cb(esp_qrcode_handle_t qr) {
   }
 }
 
-static void setup_ui_show_qr(const char* payload, const char* name, const char* password,
-                             const char* pop) {
+static void setup_ui_show_qr(const char* payload) {
   g_face_active = false;
   tft.fillScreen(COL_BG);
   esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
@@ -572,37 +659,56 @@ static void setup_ui_show_qr(const char* payload, const char* name, const char* 
     draw_status2("SETUP ERROR", "restart the robot");
     return;
   }
-  const int x0 = 198;
-  tft.setFont(nullptr);
-  tft.setTextSize(1);
   tft.setTextWrap(false);
+  tft.setFont(&FreeSansBold9pt7b);
   tft.setTextColor(COL_FACE);
-  tft.setCursor(x0, 14);
+  tft.setCursor(192, 26);
   tft.print("WIFI SETUP");
-  const char* labels[3] = {"Hotspot", "Password", "Code"};
+  tft.setFont(&FreeSans9pt7b);
+  tft.setTextColor(0xFFFF);
+  tft.setCursor(192, 72);
+  tft.print("Scan with");
+  tft.setCursor(192, 94);
+  tft.print("the app");
+  tft.setTextColor(COL_PRICE_MUTED);
+  tft.setCursor(192, 142);
+  tft.print("Tap the pad");
+  tft.setCursor(192, 164);
+  tft.print("to see the");
+  tft.setCursor(192, 186);
+  tft.print("codes");
+  tft.setFont(nullptr);
+}
+
+static void setup_ui_show_codes(const char* name, const char* password, const char* pop) {
+  g_face_active = false;
+  tft.fillScreen(COL_BG);
+  const char* labels[3] = {"1  Join this Wi-Fi", "2  Its password", "3  Code in the app"};
   const char* values[3] = {name, password, pop};
   for (int i = 0; i < 3; ++i) {
+    tft.setTextWrap(false);
+    tft.setFont(&FreeSans9pt7b);
     tft.setTextColor(COL_PRICE_MUTED);
-    tft.setCursor(x0, 44 + i * 36);
+    tft.setCursor(10, 20 + i * 66);
     tft.print(labels[i]);
+    tft.setFont(&FreeMonoBold18pt7b);
     tft.setTextColor(0xFFFF);
-    tft.setCursor(x0, 56 + i * 36);
+    tft.setCursor(10, 50 + i * 66);
     tft.print(values[i]);
   }
-  tft.setTextColor(COL_PRICE_MUTED);
-  tft.setCursor(x0, 168);
-  tft.print("Scan with the");
-  tft.setCursor(x0, 180);
-  tft.print("ESP SoftAP");
-  tft.setCursor(x0, 192);
-  tft.print("Provisioning");
-  tft.setCursor(x0, 204);
-  tft.print("phone app");
+  tft.setFont(nullptr);
+}
+
+static void setup_ui_show_note(const char* text) {
+  tft.fillRect(0, NOTE_TOP, W, H - NOTE_TOP, COL_BG);
+  center_gfx(text, &FreeSansBold9pt7b, H - 8, COL_PRICE_VALUE);
+  tft.setFont(nullptr);
 }
 
 static bool setup_ui_pad_down() { return digitalRead(PIN_TOUCH) == HIGH; }
 
-static const EveSetupUi SETUP_UI = {setup_ui_show_qr, draw_status2, setup_ui_pad_down};
+static const EveSetupUi SETUP_UI = {setup_ui_show_qr, setup_ui_show_codes, setup_ui_show_note,
+                                    draw_status2, setup_ui_pad_down};
 
 // Join the Wi-Fi saved in the robot's flash. With none saved, run the phone setup
 // (it restarts the robot when done). Wi-Fi details never live in the firmware.
@@ -1548,6 +1654,7 @@ void loop() {
   ArduinoOTA.handle();
   g_http.handleClient();
   eve_link_tick();
+  phrase_tick();
   mic_stream_tick();
   face_tick();
 

@@ -83,6 +83,9 @@ static void on_text(const char* text) {
     case EVE_PLAY_END:
       end_playback();
       break;
+    case EVE_LANG:
+      if (g_hooks.lang) g_hooks.lang(msg.lang);
+      break;
     default:
       break;
   }
@@ -103,6 +106,7 @@ static void on_event(WStype_t type, uint8_t* payload, size_t length) {
         if (g_hooks.mic) g_hooks.mic(false);
         end_playback();
         if (g_hooks.face) g_hooks.face("idle");
+        if (g_hooks.lost) g_hooks.lost();
       }
       break;
     }

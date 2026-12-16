@@ -8,8 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 
-// Letters and digits without look-alikes (no 0/O, 1/I/L), 31 symbols, about 5 bits each.
-static const char EVE_CODE_ALPHABET[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+// Characters that cannot be mixed up when read off a small screen or typed on a phone:
+// no 0/O/D/Q, 1/I/L, 2/Z, 5/S, 6/G, 8/B, U/V. 20 symbols, about 4.3 bits each.
+static const char EVE_CODE_ALPHABET[] = "ACEFHJKMNPRTWXY34679";
 static constexpr size_t EVE_CODE_ALPHABET_LEN = sizeof(EVE_CODE_ALPHABET) - 1;
 
 // Writes `chars` random symbols plus a NUL into out (needs chars + 1 bytes).

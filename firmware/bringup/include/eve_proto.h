@@ -15,11 +15,13 @@ enum EveMsgType : uint8_t {
   EVE_MIC,
   EVE_PLAY_BEGIN,
   EVE_PLAY_END,
+  EVE_LANG,
 };
 
 struct EveMsg {
   EveMsgType type;
   char state[12];
+  char lang[4];  // two letters, for example "en" or "fa"
   bool on;
   uint32_t bytes;
 };
@@ -154,6 +156,11 @@ static inline bool eve_parse_text(const char* json, EveMsg* out) {
   }
   if (strcmp(type, "play_end") == 0) {
     out->type = EVE_PLAY_END;
+    return true;
+  }
+  if (strcmp(type, "lang") == 0) {
+    if (!eve_json_str(json, "v", out->lang, sizeof(out->lang)) || strlen(out->lang) != 2) return false;
+    out->type = EVE_LANG;
     return true;
   }
   out->type = EVE_UNKNOWN;

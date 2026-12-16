@@ -13,6 +13,8 @@ struct EveLinkHooks {
   void (*play_begin)(uint32_t bytes);                   // reply audio is about to arrive
   void (*play_data)(const uint8_t* pcm, size_t len);    // int16 LE PCM, 16 kHz
   void (*play_end)();                                   // no more reply audio
+  void (*lang)(const char* code);                       // language Eve speaks now, for example "fa"
+  void (*lost)();                                       // the server link dropped after it was up
 };
 
 void eve_link_begin(const EveLinkHooks& hooks);

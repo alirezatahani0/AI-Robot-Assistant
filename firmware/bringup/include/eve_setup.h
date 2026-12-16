@@ -12,8 +12,12 @@
 #include <stdint.h>
 
 struct EveSetupUi {
-  // Show the setup QR plus the same three values as text.
-  void (*show_qr)(const char* payload, const char* name, const char* password, const char* pop);
+  // Page 1: the setup QR code.
+  void (*show_qr)(const char* payload);
+  // Page 2: the same three values in big letters, for typing by hand. A tap on the pad flips pages.
+  void (*show_codes)(const char* name, const char* password, const char* pop);
+  // A short status line at the bottom of both pages ("Phone joined the hotspot").
+  void (*show_note)(const char* text);
   void (*show_text)(const char* line1, const char* line2);
   bool (*pad_down)();  // true while the touch pad is pressed
 };

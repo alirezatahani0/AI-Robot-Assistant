@@ -54,6 +54,12 @@ static void test_parse_messages() {
   expect_true(eve_parse_text("{\"state\":\"idle\",\"t\":\"face\"}", &m), "face with reordered keys parses");
   expect_str(m.state, "idle", "reordered face state");
 
+  expect_true(eve_parse_text("{\"t\":\"lang\",\"v\":\"fa\"}", &m), "lang parses");
+  expect_true(m.type == EVE_LANG, "lang type");
+  expect_str(m.lang, "fa", "lang code");
+  expect_true(!eve_parse_text("{\"t\":\"lang\",\"v\":\"farsi\"}", &m), "lang that is not two letters is refused");
+  expect_true(!eve_parse_text("{\"t\":\"lang\"}", &m), "lang without a value is refused");
+
   expect_true(eve_parse_text("{\"t\":\"mic\",\"on\":true}", &m), "mic on parses");
   expect_true(m.type == EVE_MIC && m.on, "mic on");
   expect_true(eve_parse_text("{\"t\":\"mic\",\"on\":false}", &m), "mic off parses");

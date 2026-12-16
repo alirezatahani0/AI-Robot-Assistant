@@ -23,18 +23,18 @@ int main() {
   // Codes use only the safe alphabet and have the asked length.
   char code[16];
   g_seq = 0;
-  eve_gen_code(code, 8, fake_rnd);
-  expect_true(strlen(code) == 8, "code has 8 chars");
-  expect_true(strspn(code, EVE_CODE_ALPHABET) == 8, "code uses only the alphabet");
-  expect_true(strpbrk(code, "0O1IL") == nullptr, "no look-alike characters");
-  eve_gen_code(code, 8, max_rnd);
-  expect_true(strspn(code, EVE_CODE_ALPHABET) == 8, "max random value stays inside the alphabet");
+  eve_gen_code(code, 10, fake_rnd);
+  expect_true(strlen(code) == 10, "code has 10 chars");
+  expect_true(strspn(code, EVE_CODE_ALPHABET) == 10, "code uses only the alphabet");
+  expect_true(strpbrk(code, "0O1ILDQ2Z5S6G8BUV") == nullptr, "no look-alike characters");
+  eve_gen_code(code, 10, max_rnd);
+  expect_true(strspn(code, EVE_CODE_ALPHABET) == 10, "max random value stays inside the alphabet");
 
   // Different random input gives different codes.
   char a[16], b[16];
   g_seq = 0;
-  eve_gen_code(a, 8, fake_rnd);
-  eve_gen_code(b, 8, fake_rnd);
+  eve_gen_code(a, 10, fake_rnd);
+  eve_gen_code(b, 10, fake_rnd);
   expect_true(strcmp(a, b) != 0, "consecutive codes differ");
 
   // Hotspot name.
@@ -45,16 +45,16 @@ int main() {
 
   // QR payload.
   char qr[200];
-  const int n = eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M2PQ9X", "H4T8WN3Z");
+  const int n = eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M4PH9X", "H4T7WN3Y");
   expect_true(n > 0 && (size_t)n == strlen(qr), "qr length matches");
   expect_true(strstr(qr, "\"transport\":\"softap\"") != nullptr, "qr says softap");
-  expect_true(strstr(qr, "\"pop\":\"H4T8WN3Z\"") != nullptr, "qr carries the pop");
-  expect_true(strstr(qr, "\"password\":\"K7M2PQ9X\"") != nullptr, "qr carries the hotspot password");
+  expect_true(strstr(qr, "\"pop\":\"H4T7WN3Y\"") != nullptr, "qr carries the pop");
+  expect_true(strstr(qr, "\"password\":\"K7M4PH9X\"") != nullptr, "qr carries the hotspot password");
   expect_true(strstr(qr, "\"name\":\"EVE-A1B2C3\"") != nullptr, "qr carries the name");
-  expect_true(eve_build_setup_qr(qr, 20, "EVE-A1B2C3", "K7M2PQ9X", "H4T8WN3Z") == -1, "too small buffer fails");
-  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE\"X", "K7M2PQ9X", "H4T8WN3Z") == -1, "quote in name fails");
-  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "", "H4T8WN3Z") == -1, "empty password fails");
-  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M2PQ9X", nullptr) == -1, "null pop fails");
+  expect_true(eve_build_setup_qr(qr, 20, "EVE-A1B2C3", "K7M4PH9X", "H4T7WN3Y") == -1, "too small buffer fails");
+  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE\"X", "K7M4PH9X", "H4T7WN3Y") == -1, "quote in name fails");
+  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "", "H4T7WN3Y") == -1, "empty password fails");
+  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M4PH9X", nullptr) == -1, "null pop fails");
 
   // Hold detector.
   EveHold h;
