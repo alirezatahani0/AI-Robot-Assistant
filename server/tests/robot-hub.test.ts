@@ -355,3 +355,27 @@ describe("RobotHub playback", () => {
     expect(hub.connected()).toBe(true);
   });
 });
+
+describe("RobotHub language", () => {
+  it("tells a connected robot the language, and again when a robot connects later", async () => {
+    const { hub, port } = await startHub();
+    const first = await hello(port);
+    await first.waitText("hello_ok");
+    hub.setLanguage("fa");
+    expect(await first.waitText("lang")).toMatchObject({ v: "fa" });
+
+    const second = await hello(port);
+    expect(await second.waitText("lang")).toMatchObject({ v: "fa" });
+  });
+
+  it("sends nothing until a language is set, ignores repeats and bad codes", async () => {
+    const { hub, port } = await startHub();
+    const robot = await hello(port);
+    await robot.waitText("hello_ok");
+    hub.setLanguage("farsi");
+    hub.setLanguage("fa");
+    hub.setLanguage("fa");
+    await tick();
+    expect(robot.texts.filter((m) => m.t === "lang")).toHaveLength(1);
+  });
+});

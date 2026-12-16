@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "phrases": "tsx scripts/generate-phrases.ts",
-    "voice-samples": "tsx scripts/voice-samples.ts"
+    "voice-samples": "tsx scripts/voice-samples.ts",
+    "robot-phrases": "tsx scripts/export-robot-phrases.ts"
   },
   "engines": {
     "node": ">=20"

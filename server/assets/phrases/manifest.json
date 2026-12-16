@@ -110,7 +110,7 @@
       "id": "wifi_lost_2",
       "category": "wifi_lost",
       "lang": "en",
-      "text": "The Wi-Fi dropped. Give me a moment.",
+      "text": "Wi-Fi dropped.",
       "file": "en/wifi_lost_2.wav"
     },
     {
@@ -124,7 +124,7 @@
       "id": "wifi_lost_2",
       "category": "wifi_lost",
       "lang": "fa",
-      "text": "وای‌فای رفت. یه لحظه صبر کن.",
+      "text": "وای‌فای قطع شد.",
       "file": "fa/wifi_lost_2.wav"
     },
     {
@@ -138,7 +138,7 @@
       "id": "server_lost_2",
       "category": "server_lost",
       "lang": "en",
-      "text": "I lost the link to the server. Trying again.",
+      "text": "Lost the server.",
       "file": "en/server_lost_2.wav"
     },
     {
@@ -152,7 +152,7 @@
       "id": "server_lost_2",
       "category": "server_lost",
       "lang": "fa",
-      "text": "ارتباطم با سرور قطع شد. دوباره امتحان می‌کنم.",
+      "text": "سرور قطع شد.",
       "file": "fa/server_lost_2.wav"
     },
     {

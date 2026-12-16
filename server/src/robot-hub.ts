@@ -58,6 +58,7 @@ export class RobotHub {
   private play: PendingPlay | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private warnedNoToken = false;
+  private language: string | null = null;
 
   constructor(options: RobotHubOptions = {}) {
     this.token = (options.token ?? config.robotToken).trim();
@@ -90,6 +91,13 @@ export class RobotHub {
   /** Called every time a robot finishes the hello. */
   onConnected(listener: () => void): void {
     this.connectListeners.push(listener);
+  }
+
+  /** Tells the robot which language Eve is speaking, so its own stored lines (Wi-Fi lost and so on) match. */
+  setLanguage(language: string): void {
+    if (!/^[a-z]{2}$/.test(language) || language === this.language) return;
+    this.language = language;
+    this.sendText({ t: "lang", v: language });
   }
 
   getGain(): number {
@@ -283,6 +291,7 @@ export class RobotHub {
     this.misses = 0;
     console.log(`Robot link: ${this.info.id ?? "robot"} connected from ${this.info.ip ?? "unknown address"}.`);
     this.sendText({ t: "hello_ok" });
+    if (this.language) this.sendText({ t: "lang", v: this.language });
     if (this.micHandler) this.sendText({ t: "mic", on: true });
     for (const listener of this.connectListeners) {
       try {

@@ -33,6 +33,8 @@ export const config = {
   robotDiscoveryPort: Number(process.env.ROBOT_DISCOVERY_PORT || 8791),
   phrasesDir: process.env.EVE_PHRASES_DIR || join(ROOT, "..", "assets", "phrases"),
   fillers: process.env.ROBOT_FILLERS !== "0",
+  /** Minutes without a touch before Eve says she is going to sleep. 0 turns it off. */
+  sleepAfterMin: Number(process.env.ROBOT_SLEEP_AFTER_MIN ?? 10) || 0,
   espGain: Number(process.env.ROBOT_ESP_GAIN || 0.9),
   priceInPerMillion: Number(process.env.ROBOT_PRICE_IN_PER_MILLION || 0),
   priceOutPerMillion: Number(process.env.ROBOT_PRICE_OUT_PER_MILLION || 0),

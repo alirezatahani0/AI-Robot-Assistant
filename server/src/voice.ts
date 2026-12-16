@@ -9,9 +9,13 @@ import type { RobotHub } from "./robot-hub.js";
 import { compileCoachContext } from "./coach/context.js";
 import { soundPcm24 } from "./coach/sounds.js";
 import type { CoachStore } from "./coach/store.js";
+import { languageOf, type Category } from "./phrases/catalog.js";
 import type { PhraseLibrary } from "./phrases/library.js";
 import { PhraseSpeaker, errorCategory } from "./phrases/speaker.js";
 import { Announcer, startProactive, type Announcement } from "./coach/proactive.js";
+
+/** How long the model may think before Eve says she is still on it. */
+const BUSY_AFTER_MS = 7000;
 
 export type VoiceRuntime = {
   status: () => { voice: string };
@@ -41,6 +45,7 @@ export function startVoiceLoop(
   let stopped = false;
   let everConnected = false;
   robot.onConnected(() => {
+    robot.setLanguage?.(languageOf(lastLanguageSample()));
     const first = !everConnected;
     everConnected = true;
     // Give the robot a moment to finish its own start-up before it hears anything.
@@ -50,13 +55,32 @@ export function startVoiceLoop(
     }, 1500);
   });
   let refreshLive: ((instructions: string) => void) | null = null;
+  let busyTimer: ReturnType<typeof setTimeout> | null = null;
 
   store.onChange((profile) => {
     refreshLive?.(compileInstructions(profile, coachText()));
     server.broadcast({ eveId: "default", personality: profile, voice });
   });
 
+  // After a while with no touch, Eve says she is going to sleep (once, until the next turn).
+  let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+  const stopSleepTimer = () => {
+    if (sleepTimer) clearTimeout(sleepTimer);
+    sleepTimer = null;
+  };
+  const armSleepTimer = () => {
+    stopSleepTimer();
+    if (!speaker || !config.sleepAfterMin || stopped) return;
+    sleepTimer = setTimeout(() => {
+      sleepTimer = null;
+      if (stopped || voice !== "waiting for touch" || !robot.connected()) return;
+      void speaker.say("sleep", lastLanguageSample());
+    }, config.sleepAfterMin * 60_000);
+  };
+
   const setVoice = (next: string) => {
+    if (next === "waiting for touch") armSleepTimer();
+    else if (next !== "idle") stopSleepTimer();
     voice = next;
     onVoice?.(next);
     server.broadcast({ eveId: "default", personality: store.current(), voice });
@@ -96,6 +120,7 @@ export function startVoiceLoop(
       await robot.playPcm24(result.audio);
       if (result.transcript) console.log(`EVE (announcement): ${result.transcript}`);
       coach?.recordReply(result.transcript);
+      if (result.transcript) robot.setLanguage?.(languageOf(result.transcript));
     }
     setVoice("idle");
     await safeFace(robot, "idle");
@@ -127,7 +152,25 @@ export function startVoiceLoop(
           continue;
         }
         console.log("Touch detected — opening Realtime");
-        let filler: Promise<void> | null = null;
+        // Stored lines for this turn play one after another, so they never talk over each other or the answer.
+        let cues: Promise<void> = Promise.resolve();
+        let fillerStarted = false;
+        const cue = (category: Category) => {
+          if (speaker) cues = cues.then(() => speaker.say(category, lastLanguageSample()));
+        };
+        const stopBusyTimer = () => {
+          if (busyTimer) clearTimeout(busyTimer);
+          busyTimer = null;
+        };
+        // A Mac action that worked gets a quick "done"; when the Mac helper is not running, say so right away.
+        const macWithCues = runMacCommand
+          ? async (command: string): Promise<ExecutorResult> => {
+              const result = await runMacCommand(command);
+              if (result.ok) cue("ack");
+              else if (/not connected/i.test(result.status)) cue("mac_offline");
+              return result;
+            }
+          : undefined;
         const firstToday = coach?.beginTurn() ?? false;
         setVoice("listen");
         await safeFace(robot, "listen");
@@ -142,7 +185,7 @@ export function startVoiceLoop(
           silenceMs: config.silenceMs,
           maxTurnSec: config.maxTurnSec,
           noSpeechSec: config.noSpeechSec,
-          runMacCommand,
+          runMacCommand: macWithCues,
           coach,
           coachContext: {
             robot,
@@ -154,8 +197,14 @@ export function startVoiceLoop(
             onPhase: (phase: TurnPhase) => {
               setVoice(phase);
               void safeFace(robot, phase === "speak" ? "speak" : phase);
-              if (phase === "think" && !filler && speaker && config.fillers) {
-                filler = speaker.begin("thinking", lastLanguageSample());
+              stopBusyTimer();
+              if (phase === "think" && speaker) {
+                if (!fillerStarted && config.fillers) {
+                  fillerStarted = true;
+                  cue("thinking");
+                }
+                // Still thinking after a while: let the user know she has not forgotten.
+                busyTimer = setTimeout(() => cue("busy"), BUSY_AFTER_MS);
               }
             },
             onInstructionsRefresh: (refresh) => {
@@ -174,7 +223,8 @@ export function startVoiceLoop(
           },
         });
         refreshLive = null;
-        if (filler) await filler;
+        stopBusyTimer();
+        await cues;
         if (coach && result.usage && (result.usage.inputTokens || result.usage.outputTokens)) {
           coach.recordUsage(result.usage.inputTokens, result.usage.outputTokens);
         }
@@ -191,12 +241,15 @@ export function startVoiceLoop(
         if (result.transcript) console.log(`EVE: ${result.transcript}`);
         if (coach) {
           coach.recordReply(result.transcript);
+          robot.setLanguage?.(languageOf(result.transcript));
           for (const name of coach.takeSounds()) await playSound(robot, name);
         }
         setVoice("idle");
         await safeFace(robot, "idle");
       } catch (err) {
         refreshLive = null;
+        if (busyTimer) clearTimeout(busyTimer);
+        busyTimer = null;
         mic.stop();
         console.error(`Voice loop error: ${String(err)}`);
         setVoice("error");
@@ -213,6 +266,8 @@ export function startVoiceLoop(
     status: () => ({ voice }),
     stop: () => {
       stopped = true;
+      stopSleepTimer();
+      if (busyTimer) clearTimeout(busyTimer);
       proactive?.stop();
       mic.stop();
     },

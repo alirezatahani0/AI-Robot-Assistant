@@ -38,12 +38,12 @@ export const PHRASES: Record<Category, Record<Lang, string[]>> = {
     fa: ["به وای‌فای وصل شدم.", "الان روی شبکه هستم."],
   },
   wifi_lost: {
-    en: ["I lost the Wi-Fi. Trying again.", "The Wi-Fi dropped. Give me a moment."],
-    fa: ["وای‌فای قطع شد. دوباره تلاش می‌کنم.", "وای‌فای رفت. یه لحظه صبر کن."],
+    en: ["I lost the Wi-Fi. Trying again.", "Wi-Fi dropped."],
+    fa: ["وای‌فای قطع شد. دوباره تلاش می‌کنم.", "وای‌فای قطع شد."],
   },
   server_lost: {
-    en: ["I can't reach my brain right now. I'll keep trying.", "I lost the link to the server. Trying again."],
-    fa: ["الان به مغزم دسترسی ندارم. دوباره تلاش می‌کنم.", "ارتباطم با سرور قطع شد. دوباره امتحان می‌کنم."],
+    en: ["I can't reach my brain right now. I'll keep trying.", "Lost the server."],
+    fa: ["الان به مغزم دسترسی ندارم. دوباره تلاش می‌کنم.", "سرور قطع شد."],
   },
   thinking: {
     en: ["Hmm...", "Let me see...", "One moment.", "Let me think.", "Good question...", "Okay, checking.", "Mm-hm, give me a second.", "Hang on, I'm on it."],
