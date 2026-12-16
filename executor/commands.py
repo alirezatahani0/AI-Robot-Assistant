@@ -12,23 +12,7 @@ EVENT_TITLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$")
 EVENT_WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
 MAX_COMMAND = 240
 
-CALENDAR_EVENT_SCRIPT = """
-on run argv
-  set eventTitle to item 1 of argv
-  set startIso to item 2 of argv
-  set endIso to item 3 of argv
-  set alertMinutes to (item 4 of argv) as integer
-  set startDate to my dateFromIso(startIso)
-  set endDate to my dateFromIso(endIso)
-  tell application "Calendar"
-    tell calendar 1
-      set theEvent to make new event with properties {summary:eventTitle, start date:startDate, end date:endDate}
-      make new display alarm at end of display alarms of theEvent with properties {trigger interval:(-alertMinutes)}
-    end tell
-    activate
-  end tell
-end run
-
+DATE_FROM_ISO = """
 on dateFromIso(isoText)
   set y to (text 1 thru 4 of isoText) as integer
   set mo to (text 6 thru 7 of isoText) as integer
@@ -48,6 +32,54 @@ on dateFromIso(isoText)
 end dateFromIso
 """
 
+CALENDAR_EVENT_SCRIPT = """
+on run argv
+  set eventTitle to item 1 of argv
+  set startIso to item 2 of argv
+  set endIso to item 3 of argv
+  set alertMinutes to (item 4 of argv) as integer
+  set startDate to my dateFromIso(startIso)
+  set endDate to my dateFromIso(endIso)
+  tell application "Calendar"
+    tell calendar 1
+      set theEvent to make new event with properties {summary:eventTitle, start date:startDate, end date:endDate}
+      make new display alarm at end of display alarms of theEvent with properties {trigger interval:(-alertMinutes)}
+    end tell
+    activate
+  end tell
+end run
+""" + DATE_FROM_ISO
+
+CALENDAR_DELETE_SCRIPT = """
+on run argv
+  set eventTitle to item 1 of argv
+  set startIso to item 2 of argv
+  set startDate to my dateFromIso(startIso)
+  set deletedCount to 0
+  tell application "Calendar"
+    tell calendar 1
+      set candidates to (every event whose summary is eventTitle)
+      set doomed to {}
+      repeat with e in candidates
+        set s to start date of e
+        if (year of s = year of startDate) and (month of s as integer = month of startDate as integer) and (day of s = day of startDate) and (hours of s = hours of startDate) and (minutes of s = minutes of startDate) then
+          set end of doomed to contents of e
+        end if
+      end repeat
+      repeat with e in doomed
+        delete e
+        set deletedCount to deletedCount + 1
+      end repeat
+    end tell
+    activate
+  end tell
+  if deletedCount is 0 then
+    return "missing"
+  end if
+  return "deleted"
+end run
+""" + DATE_FROM_ISO
+
 
 class CommandError(ValueError):
     pass
@@ -58,16 +90,21 @@ def _reject_unsafe(value: str, label: str) -> None:
         raise CommandError(f"{label} has unexpected content")
 
 
+def _parse_event_title(title: str, label: str) -> str:
+    if not title:
+        raise CommandError(label)
+    _reject_unsafe(title, "event title")
+    if not EVENT_TITLE.fullmatch(title):
+        raise CommandError("event title is not allowed")
+    return title
+
+
 def _parse_calendar_event_payload(body: str) -> str:
     parts = [part.strip() for part in body.split(" | ")]
     if len(parts) != 4:
         raise CommandError("SET_CALENDAR_EVENT needs title, start, end, and alert minutes")
     title, start, end, alert_raw = parts
-    if not title:
-        raise CommandError("SET_CALENDAR_EVENT needs a title")
-    _reject_unsafe(title, "event title")
-    if not EVENT_TITLE.fullmatch(title):
-        raise CommandError("event title is not allowed")
+    title = _parse_event_title(title, "SET_CALENDAR_EVENT needs a title")
     if not EVENT_WHEN.fullmatch(start) or not EVENT_WHEN.fullmatch(end):
         raise CommandError("event times must be YYYY-MM-DDTHH:MM:SS")
     if start >= end:
@@ -78,6 +115,17 @@ def _parse_calendar_event_payload(body: str) -> str:
     if alert_minutes < 0 or alert_minutes > 1440:
         raise CommandError("alert minutes is not allowed")
     return f"{title} | {start} | {end} | {alert_minutes}"
+
+
+def _parse_calendar_delete_payload(body: str) -> str:
+    parts = [part.strip() for part in body.split(" | ")]
+    if len(parts) != 2:
+        raise CommandError("DELETE_CALENDAR_EVENT needs title and start")
+    title, start = parts
+    title = _parse_event_title(title, "DELETE_CALENDAR_EVENT needs a title")
+    if not EVENT_WHEN.fullmatch(start):
+        raise CommandError("event times must be YYYY-MM-DDTHH:MM:SS")
+    return f"{title} | {start}"
 
 
 def parse_command(line: str) -> tuple[str, str | None]:
@@ -109,6 +157,11 @@ def parse_command(line: str) -> tuple[str, str | None]:
         if not body:
             raise CommandError("SET_CALENDAR_EVENT needs title, start, end, and alert minutes")
         return "SET_CALENDAR_EVENT", _parse_calendar_event_payload(body)
+    if text.startswith("DELETE_CALENDAR_EVENT "):
+        body = text[len("DELETE_CALENDAR_EVENT ") :].strip()
+        if not body:
+            raise CommandError("DELETE_CALENDAR_EVENT needs title and start")
+        return "DELETE_CALENDAR_EVENT", _parse_calendar_delete_payload(body)
     raise CommandError("unknown command")
 
 
@@ -161,6 +214,19 @@ def execute_command(line: str, run=subprocess.run) -> dict:
             if result.returncode == 0
             else {"ok": False, "status": "calendar event was not saved"}
         )
+    elif verb == "DELETE_CALENDAR_EVENT":
+        title, start = [part.strip() for part in (arg or "").split(" | ")]
+        result = run(
+            ["osascript", "-e", CALENDAR_DELETE_SCRIPT, "--", title, start],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            outcome = {"ok": False, "status": "calendar event was not deleted"}
+        elif (result.stdout or "").strip() == "deleted":
+            outcome = {"ok": True, "status": "calendar event deleted"}
+        else:
+            outcome = {"ok": False, "status": "calendar event was not found"}
     else:
         script = (
             'on run argv\n'

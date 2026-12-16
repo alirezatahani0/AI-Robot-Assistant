@@ -23,6 +23,17 @@ function parseCalendarEvent(text: string): string | null {
   return `SET_CALENDAR_EVENT ${title} | ${start} | ${end} | ${alertMinutes}`;
 }
 
+function parseCalendarDelete(text: string): string | null {
+  if (!text.startsWith("DELETE_CALENDAR_EVENT ")) return null;
+  const body = text.slice("DELETE_CALENDAR_EVENT ".length).trim();
+  const parts = body.split(" | ").map((part) => part.trim());
+  if (parts.length !== 2) return null;
+  const [title, start] = parts;
+  if (!title || !EVENT_TITLE.test(title) || unsafe(title)) return null;
+  if (!EVENT_WHEN.test(start)) return null;
+  return `DELETE_CALENDAR_EVENT ${title} | ${start}`;
+}
+
 export function validateExecutorCommand(line: unknown): string | null {
   if (typeof line !== "string" || line.length > MAX_COMMAND || line.includes("\n") || line.includes("\r")) {
     return null;
@@ -41,5 +52,7 @@ export function validateExecutorCommand(line: unknown): string | null {
   }
   const calendarEvent = parseCalendarEvent(text);
   if (calendarEvent) return calendarEvent;
+  const calendarDelete = parseCalendarDelete(text);
+  if (calendarDelete) return calendarDelete;
   return null;
 }

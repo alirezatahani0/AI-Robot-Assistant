@@ -24,6 +24,9 @@ INJECTIONS = (
     "SET_CALENDAR_EVENT Lunch; rm -rf / | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30",
     "SET_CALENDAR_EVENT Lunch $(whoami) | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30",
     "SET_CALENDAR_EVENT Lunch | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30 | id",
+    "DELETE_CALENDAR_EVENT Lunch; rm -rf / | 2026-12-16T12:00:00",
+    "DELETE_CALENDAR_EVENT Lunch $(whoami) | 2026-12-16T12:00:00",
+    "DELETE_CALENDAR_EVENT Lunch | 2026-12-16T12:00:00 | id",
     "OPEN_URL https://example.com;id",
     "OPEN_APP https://example.com/../../etc/passwd",
 )

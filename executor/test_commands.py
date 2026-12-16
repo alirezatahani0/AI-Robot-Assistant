@@ -76,6 +76,55 @@ class ParseCommandTests(unittest.TestCase):
             ["Lunch with Sam", "2026-12-16T12:00:00", "2026-12-16T13:00:00", "30"],
         )
 
+    def test_delete_calendar_event_keeps_the_fields(self):
+        line = "DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00"
+        self.assertEqual(
+            parse_command(line),
+            ("DELETE_CALENDAR_EVENT", "Lunch with Sam | 2026-12-16T12:00:00"),
+        )
+
+    def test_delete_calendar_event_rejects_bad_fields(self):
+        bad = [
+            "DELETE_CALENDAR_EVENT Lunch | Sam | 2026-12-16T12:00:00",
+            "DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16 12:00:00",
+            "DELETE_CALENDAR_EVENT Lunch $(whoami) | 2026-12-16T12:00:00",
+            "DELETE_CALENDAR_EVENT | 2026-12-16T12:00:00",
+        ]
+        for line in bad:
+            with self.subTest(line=line):
+                with self.assertRaises(CommandError):
+                    parse_command(line)
+
+    def test_delete_calendar_event_uses_osascript_argv(self):
+        from unittest.mock import Mock
+
+        from commands import execute_command
+
+        run = Mock(return_value=Mock(returncode=0, stdout="deleted\n", stderr=""))
+        line = "DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00"
+        result = execute_command(line, run=run)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "calendar event deleted")
+        args = run.call_args.args[0]
+        self.assertEqual(args[0], "osascript")
+        self.assertEqual(
+            args[args.index("--") + 1 :],
+            ["Lunch with Sam", "2026-12-16T12:00:00"],
+        )
+
+    def test_delete_calendar_event_reports_missing(self):
+        from unittest.mock import Mock
+
+        from commands import execute_command
+
+        run = Mock(return_value=Mock(returncode=0, stdout="missing\n", stderr=""))
+        result = execute_command(
+            "DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00",
+            run=run,
+        )
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "calendar event was not found")
+
 
 if __name__ == "__main__":
     unittest.main()

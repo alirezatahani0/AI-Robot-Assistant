@@ -23,16 +23,23 @@ describe("Mac voice commands", () => {
     expect(text).toContain("OPEN_APP");
     expect(text).toContain("SET_REMINDER");
     expect(text).toContain("SET_CALENDAR_EVENT");
+    expect(text).toContain("DELETE_CALENDAR_EVENT");
     expect(text).toMatch(/ask for the day or time/i);
     expect(text).toMatch(/do not call run_mac_command until/i);
     expect(text).toMatch(/30/);
     expect(text).toMatch(/only after/i);
     expect(text).toMatch(/did not happen/i);
+    expect(text).toMatch(/remove|delete/i);
   });
 
   it("documents SET_CALENDAR_EVENT on run_mac_command", () => {
     const tool = MAC_TOOLS.find((entry) => entry.name === "run_mac_command");
     expect(tool?.description).toContain("SET_CALENDAR_EVENT");
+  });
+
+  it("documents DELETE_CALENDAR_EVENT on run_mac_command", () => {
+    const tool = MAC_TOOLS.find((entry) => entry.name === "run_mac_command");
+    expect(tool?.description).toContain("DELETE_CALENDAR_EVENT");
   });
 
   it("sends a validated OPEN_CALENDAR command to the Mac helper", async () => {
@@ -95,5 +102,27 @@ describe("Mac voice commands", () => {
     const line =
       "SET_CALENDAR_EVENT Standup | 2026-12-16T09:00:00 | 2026-12-16T09:15:00 | 0";
     expect(validateExecutorCommand(line)).toBe(line);
+  });
+
+  it("accepts a normalized DELETE_CALENDAR_EVENT line", () => {
+    const line = "DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00";
+    expect(validateExecutorCommand(line)).toBe(line);
+    expect(
+      validateExecutorCommand(
+        "DELETE_CALENDAR_EVENT Lunch with Sam  |  2026-12-16T12:00:00",
+      ),
+    ).toBe(line);
+  });
+
+  it("rejects unsafe or incomplete DELETE_CALENDAR_EVENT lines", () => {
+    const bad = [
+      "DELETE_CALENDAR_EVENT Lunch | Sam | 2026-12-16T12:00:00",
+      "DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16 12:00:00",
+      "DELETE_CALENDAR_EVENT Lunch $(whoami) | 2026-12-16T12:00:00",
+      "DELETE_CALENDAR_EVENT | 2026-12-16T12:00:00",
+    ];
+    for (const line of bad) {
+      expect(validateExecutorCommand(line)).toBeNull();
+    }
   });
 });

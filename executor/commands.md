@@ -15,6 +15,7 @@ These are the first actions for the Mac helper.
 | Open an app | `OPEN_APP <name>` | Opens the named macOS app. | `name`: the app name, for example `Safari` or `Music` |
 | Set a reminder | `SET_REMINDER <text>` | Creates a reminder with the given text. | `text`: the reminder wording |
 | Set a calendar event | `SET_CALENDAR_EVENT <title> \| <start> \| <end> \| <alert_minutes>` | Creates a Calendar event with an alert and opens Calendar. | `title`: event name. `start` and `end`: local `YYYY-MM-DDTHH:MM:SS`. `alert_minutes`: whole number from 0 to 1440 |
+| Delete a calendar event | `DELETE_CALENDAR_EVENT <title> \| <start>` | Deletes a matching Calendar event and opens Calendar. | `title`: event name. `start`: local `YYYY-MM-DDTHH:MM:SS` |
 
 Examples:
 
@@ -23,6 +24,7 @@ Examples:
 - `OPEN_APP Safari`
 - `SET_REMINDER Buy tea`
 - `SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30`
+- `DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00`
 
 ## Additional commands
 
