@@ -76,3 +76,35 @@ ACTIONS.NEXT_CALENDAR_EVENT = {
   timeoutMs: SLOW_CALENDAR_MS,
   parse: (body) => body,
 };
+
+const noArgs = (body: string): string => body;
+
+ACTIONS.RUN_SHORTCUT = {
+  takesArgs: true,
+  timeoutMs: 30_000,
+  parse: (body) => plainText(body, SHORT_NAME),
+};
+
+ACTIONS.LIST_SHORTCUTS = { takesArgs: false, parse: noArgs };
+
+ACTIONS.SET_FOCUS = {
+  takesArgs: true,
+  timeoutMs: 30_000,
+  parse: (body) => (body === "on" || body === "off" ? body : null),
+};
+
+ACTIONS.START_TIMER = {
+  takesArgs: true,
+  parse(body) {
+    const parts = splitFields(body, 2);
+    if (!parts) return null;
+    const seconds = wholeNumber(parts[0], 5, 12 * 3600);
+    const label = plainText(parts[1], SHORT_NAME);
+    if (seconds === null || !label) return null;
+    return `${seconds} | ${label}`;
+  },
+};
+
+ACTIONS.CANCEL_TIMER = { takesArgs: true, parse: (body) => plainText(body, SHORT_NAME) };
+
+ACTIONS.LIST_TIMERS = { takesArgs: false, parse: noArgs };

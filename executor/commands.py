@@ -7,7 +7,9 @@ import subprocess
 from datetime import datetime, timezone
 
 from registry import ACTIONS, CommandError, fail
-import act_calendar  # noqa: F401  (registers its commands)
+import act_calendar  # noqa: F401  (each of these registers its commands)
+import act_shortcuts  # noqa: F401
+import act_timers  # noqa: F401
 
 APP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'+-]{0,63}$")
 REMINDER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$")

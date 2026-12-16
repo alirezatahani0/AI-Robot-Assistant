@@ -37,6 +37,19 @@ These return information in the result. Eve reads the result aloud.
 
 Calendar reads can take several seconds on a Mac with many calendars, so the server allows 30 seconds for them. Repeating events show only when Calendar lists them as their own events in the window.
 
+## Shortcuts, Focus, and timers
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Run a Shortcut | `RUN_SHORTCUT <name>` | Runs one of your Shortcuts and returns what it prints. | `name`: the exact Shortcut name |
+| List Shortcuts | `LIST_SHORTCUTS` | Returns your Shortcut names. | None |
+| Focus | `SET_FOCUS <on\|off>` | Turns Do Not Disturb on or off by running the Shortcut `Eve Focus On` or `Eve Focus Off`. | `on` or `off` |
+| Start a timer | `START_TIMER <seconds> \| <label>` | Starts a timer that rings on this Mac (notification, sound, and a spoken line). Reusing a label replaces that timer. Up to 10 timers. | `seconds`: 5 to 43200. `label`: a short name |
+| Cancel a timer | `CANCEL_TIMER <label>` | Stops the timer with that label. | `label` |
+| List timers | `LIST_TIMERS` | Returns the running timer labels. | None |
+
+macOS has no direct switch for Do Not Disturb, so Focus needs two Shortcuts you create once in the Shortcuts app: `Eve Focus On` and `Eve Focus Off`. Each has one action, "Set Focus", set to turn Do Not Disturb on or off. Timers live in the running executor, so they stop if the executor restarts.
+
 ## Additional commands
 
 These actions are defined here and are not implemented in the helper yet.

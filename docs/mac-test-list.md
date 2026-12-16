@@ -15,3 +15,20 @@ If a command does not do anything, say "what did the Mac say?" and Eve reads bac
 | "Am I free on Sunday?" | Eve lists Sunday's events, or says nothing is planned. |
 
 Notes: the first read after a restart is slow (up to about 10 seconds). Calendar asks for permission once, so allow it when the prompt appears.
+
+## Batch 2: Shortcuts, Focus, and timers
+
+Focus needs a one-time setup. In the Shortcuts app, create two Shortcuts: `Eve Focus On` (action "Set Focus", Do Not Disturb, turn on) and `Eve Focus Off` (same action, turn off).
+
+| Say | Expect |
+| --- | --- |
+| "What shortcuts do I have?" | Eve names some of your Shortcuts. |
+| "Run my Track water shortcut" (use any real Shortcut name) | The Shortcut runs, and Eve says it ran. |
+| "Run the shortcut Banana split" | Eve says it did not run (no such Shortcut). |
+| "Turn on Do Not Disturb" | Do Not Disturb turns on. Without the two Shortcuts, Eve tells you the name to create. |
+| "Turn off Do Not Disturb" | Do Not Disturb turns off. |
+| "Set a timer for 10 seconds called test" | Eve confirms. After 10 seconds the Mac shows a notification, plays a sound, and says "test is done". |
+| "Set a 25 minute Pomodoro" | Eve confirms 25 minutes. |
+| "Set a timer for 20 minutes called tea" then "What timers are running?" | Eve lists Pomodoro and tea. |
+| "Cancel the tea timer" | Eve confirms, and the timer never rings. |
+| "Cancel the banana timer" | Eve says there is no such timer. |
