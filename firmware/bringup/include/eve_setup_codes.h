@@ -27,26 +27,64 @@ inline void eve_setup_name(char* out, size_t cap, const uint8_t mac[6]) {
   snprintf(out, cap, "EVE-%02X%02X%02X", mac[3], mac[4], mac[5]);
 }
 
-static inline bool eve_json_safe(const char* s) {
+// Characters that have a meaning inside a Wi-Fi QR code and would need escaping.
+static inline bool eve_qr_field_safe(const char* s) {
   if (!s || !*s) return false;
   for (; *s; s++) {
-    if (*s == '"' || *s == '\\' || (unsigned char)*s < 0x20) return false;
+    if (strchr("\\;,:\"", *s) || (unsigned char)*s < 0x20) return false;
   }
   return true;
 }
 
-// The text inside the QR code, in the format the Espressif "ESP SoftAP Provisioning"
-// phone app reads. "security":1 matters: without it the app tries Security 2 and the
-// robot (Security 1 only) refuses with "Security version mismatch". Returns the length, or -1 if a field is empty, unsafe or too long.
-inline int eve_build_setup_qr(char* out, size_t cap, const char* name, const char* password,
-                              const char* pop) {
-  if (!eve_json_safe(name) || !eve_json_safe(password) || !eve_json_safe(pop)) return -1;
-  const int n = snprintf(out, cap,
-                         "{\"ver\":\"v1\",\"name\":\"%s\",\"password\":\"%s\",\"pop\":\"%s\","
-                         "\"transport\":\"softap\",\"security\":1}",
-                         name, password, pop);
+// The standard Wi-Fi QR code ("WIFI:T:WPA;S:name;P:password;;"). The iPhone and Android
+// cameras read it and offer to join the hotspot. Returns the length, or -1 if a field is
+// empty, has special characters, or does not fit.
+inline int eve_build_wifi_qr(char* out, size_t cap, const char* name, const char* password) {
+  if (!eve_qr_field_safe(name) || !eve_qr_field_safe(password)) return -1;
+  const int n = snprintf(out, cap, "WIFI:T:WPA;S:%s;P:%s;;", name, password);
   if (n < 0 || (size_t)n >= cap) return -1;
   return n;
+}
+
+// Wi-Fi details from the setup page: a network name of 1 to 32 bytes, and either no
+// password (open network) or one of 8 to 63 characters (WPA).
+inline bool eve_wifi_credentials_ok(const char* ssid, const char* pass) {
+  if (!ssid || !pass) return false;
+  const size_t s = strlen(ssid);
+  const size_t p = strlen(pass);
+  if (s < 1 || s > 32) return false;
+  return p == 0 || (p >= 8 && p <= 63);
+}
+
+// Copies `in` into out with the characters that matter in HTML turned into entities.
+// Returns false when out is too small (out is then still NUL terminated).
+inline bool eve_html_escape(char* out, size_t cap, const char* in) {
+  if (cap == 0) return false;
+  size_t o = 0;
+  for (; in && *in; in++) {
+    const char* rep = nullptr;
+    switch (*in) {
+      case '&': rep = "&amp;"; break;
+      case '<': rep = "&lt;"; break;
+      case '>': rep = "&gt;"; break;
+      case '"': rep = "&quot;"; break;
+      case '\'': rep = "&#39;"; break;
+      default: break;
+    }
+    const size_t need = rep ? strlen(rep) : 1;
+    if (o + need >= cap) {
+      out[o] = '\0';
+      return false;
+    }
+    if (rep) {
+      memcpy(out + o, rep, need);
+    } else {
+      out[o] = *in;
+    }
+    o += need;
+  }
+  out[o] = '\0';
+  return true;
 }
 
 // Press-and-hold detector. Feed it the pad state every loop. It returns true once

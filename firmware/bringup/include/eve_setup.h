@@ -2,20 +2,19 @@
 
 // First-time Wi-Fi setup for the robot. No Wi-Fi name or password lives in the code.
 //
-// When the robot has no saved Wi-Fi, it starts its own hotspot "EVE-XXXXXX" (WPA2, with
-// a random password) and shows a QR code on its screen. The phone scans the QR with the
-// free Espressif "ESP SoftAP Provisioning" app. The app and the robot then agree on an
-// encrypted channel (X25519 key exchange, AES-CTR) that is locked with a random
-// proof-of-possession code from the same QR, and the Wi-Fi details travel only inside
-// that channel. All codes are made fresh for every setup session and never stored.
+// When the robot has no saved Wi-Fi, it starts its own WPA2 hotspot "EVE-XXXXXX" with a
+// random password and shows a Wi-Fi QR code on its screen. The phone's normal camera
+// reads the QR and joins the hotspot. A setup page then opens by itself (or at
+// http://192.168.4.1), where the owner picks the home Wi-Fi and types its password.
+// The hotspot password is made fresh for every setup session and is never stored.
 
 #include <stdint.h>
 
 struct EveSetupUi {
-  // Page 1: the setup QR code.
+  // Page 1: the Wi-Fi QR code.
   void (*show_qr)(const char* payload);
-  // Page 2: the same three values in big letters, for typing by hand. A tap on the pad flips pages.
-  void (*show_codes)(const char* name, const char* password, const char* pop);
+  // Page 2: hotspot name and password in big letters, for typing by hand. A tap on the pad flips pages.
+  void (*show_codes)(const char* name, const char* password);
   // A short status line at the bottom of both pages ("Phone joined the hotspot").
   void (*show_note)(const char* text);
   void (*show_text)(const char* line1, const char* line2);

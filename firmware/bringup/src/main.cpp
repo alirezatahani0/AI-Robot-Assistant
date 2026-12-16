@@ -628,22 +628,22 @@ static void draw_status2(const char* a, const char* b) {
   tft.setFont(nullptr);
 }
 
-// ---- Wi-Fi setup screens: page 1 is a QR code, page 2 is the same codes in big letters ----
-static constexpr int QR_SCALE = 4;   // screen pixels per QR module
-static constexpr int QR_QUIET = 4;   // blank modules around the code
-static constexpr int QR_X = 6;
-static constexpr int NOTE_TOP = 214;  // status strip at the bottom of both pages
+// ---- Wi-Fi setup screens: page 1 is a QR code, page 2 is the same details in big letters ----
+static constexpr int QR_QUIET = 4;       // blank modules around the code
+static constexpr int QR_X = 8;
+static constexpr int QR_BOX_MAX = 156;   // about 65% of the screen height
+static constexpr int NOTE_TOP = 214;     // status strip at the bottom of both pages
 
 static void qr_draw_cb(esp_qrcode_handle_t qr) {
   const int n = esp_qrcode_get_size(qr);
-  const int box = (n + 2 * QR_QUIET) * QR_SCALE;
+  const int scale = max(2, QR_BOX_MAX / (n + 2 * QR_QUIET));
+  const int box = (n + 2 * QR_QUIET) * scale;
   const int by = max(0, (NOTE_TOP - box) / 2);
   tft.fillRect(QR_X, by, box, box, 0xFFFF);
   for (int y = 0; y < n; ++y) {
     for (int x = 0; x < n; ++x) {
       if (esp_qrcode_get_module(qr, x, y)) {
-        tft.fillRect(QR_X + (QR_QUIET + x) * QR_SCALE, by + (QR_QUIET + y) * QR_SCALE, QR_SCALE,
-                     QR_SCALE, 0x0000);
+        tft.fillRect(QR_X + (QR_QUIET + x) * scale, by + (QR_QUIET + y) * scale, scale, scale, 0x0000);
       }
     }
   }
@@ -659,30 +659,30 @@ static void setup_ui_show_qr(const char* payload) {
     draw_status2("SETUP ERROR", "restart the robot");
     return;
   }
-  // Right column is 88 px wide: built-in font at size 2 gives 7 letters of 12 px per line.
+  // Right column starts at x=172: built-in font at size 2 gives 8 letters of 12 px per line.
   tft.setTextWrap(false);
   tft.setFont(nullptr);
   tft.setTextSize(2);
   const struct { int y; const char* text; uint16_t color; } lines[] = {
-      {16, "WIFI", COL_FACE},    {36, "SETUP", COL_FACE},
-      {84, "Scan", 0xFFFF},      {104, "with", 0xFFFF},      {124, "app", 0xFFFF},
-      {160, "Tap pad", COL_PRICE_MUTED}, {180, "=codes", COL_PRICE_MUTED},
+      {14, "WIFI", COL_FACE},    {34, "SETUP", COL_FACE},
+      {76, "Scan it", 0xFFFF},   {96, "with the", 0xFFFF},  {116, "camera", 0xFFFF},
+      {158, "Tap pad", COL_PRICE_MUTED}, {178, "=codes", COL_PRICE_MUTED},
   };
   for (const auto& l : lines) {
     tft.setTextColor(l.color);
-    tft.setCursor(192, l.y);
+    tft.setCursor(172, l.y);
     tft.print(l.text);
   }
   tft.setTextSize(1);
 }
 
-static void setup_ui_show_codes(const char* name, const char* password, const char* pop) {
+static void setup_ui_show_codes(const char* name, const char* password) {
   g_face_active = false;
   tft.fillScreen(COL_BG);
-  const char* labels[3] = {"1  Join this Wi-Fi", "2  Its password", "3  Code in the app"};
-  const char* values[3] = {name, password, pop};
-  for (int i = 0; i < 3; ++i) {
-    tft.setTextWrap(false);
+  const char* labels[2] = {"1  Join this Wi-Fi", "2  Its password"};
+  const char* values[2] = {name, password};
+  tft.setTextWrap(false);
+  for (int i = 0; i < 2; ++i) {
     tft.setFont(&FreeSans9pt7b);
     tft.setTextColor(COL_PRICE_MUTED);
     tft.setCursor(10, 20 + i * 66);
@@ -692,6 +692,12 @@ static void setup_ui_show_codes(const char* name, const char* password, const ch
     tft.setCursor(10, 50 + i * 66);
     tft.print(values[i]);
   }
+  tft.setFont(&FreeSans9pt7b);
+  tft.setTextColor(COL_PRICE_MUTED);
+  tft.setCursor(10, 152);
+  tft.print("3  A page opens by itself.");
+  tft.setCursor(10, 174);
+  tft.print("    Pick your Wi-Fi there.");
   tft.setFont(nullptr);
 }
 

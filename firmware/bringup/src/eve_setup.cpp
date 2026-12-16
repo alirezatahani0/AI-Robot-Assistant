@@ -1,21 +1,26 @@
 #include "eve_setup.h"
 
 #include <Arduino.h>
+#include <DNSServer.h>
+#include <WebServer.h>
 #include <WiFi.h>
-#include <esp_wifi.h>
 #include <esp_system.h>
-#include <wifi_provisioning/manager.h>
-#include <wifi_provisioning/scheme_softap.h>
+#include <esp_wifi.h>
 
 #include "eve_setup_codes.h"
 
-bool wifiLowLevelInit(bool persistent);  // from the Arduino WiFi library
+static constexpr int MAX_NETWORKS = 12;
+static constexpr uint32_t CONNECT_TIMEOUT_MS = 20000;
 
-static volatile bool g_got_creds = false;  // the phone sent Wi-Fi details, the robot is trying them
-static volatile bool g_failed = false;     // the details did not work (wrong password or no such network)
-static volatile bool g_saved = false;      // the details worked
-static volatile bool g_ended = false;      // the provisioning service has shut down
-static volatile int g_note = 0;            // latest status for the screen, see note_text()
+static volatile int g_note = 0;       // latest status for the screen, see note_text()
+static volatile bool g_pending = false;  // the phone sent Wi-Fi details that are not tried yet
+static String g_pending_ssid;
+static String g_pending_pass;
+static String g_networks[MAX_NETWORKS];
+static int g_network_count = 0;
+static String g_name;                 // hotspot name, for the page title
+static WebServer g_server(80);
+static DNSServer g_dns;
 
 static uint32_t rnd32() { return esp_random(); }
 
@@ -34,9 +39,6 @@ void eve_setup_wipe() {
 static void on_event(arduino_event_id_t event, arduino_event_info_t info) {
   (void)info;
   switch (event) {
-    case ARDUINO_EVENT_PROV_START:
-      Serial.println("SETUP: provisioning service started");
-      break;
     case ARDUINO_EVENT_WIFI_AP_STACONNECTED:
       Serial.println("SETUP: a phone joined the hotspot");
       g_note = 1;
@@ -49,18 +51,6 @@ static void on_event(arduino_event_id_t event, arduino_event_info_t info) {
       Serial.println("SETUP: the phone got an address");
       g_note = 3;
       break;
-    case ARDUINO_EVENT_PROV_CRED_RECV:
-      g_got_creds = true;
-      break;
-    case ARDUINO_EVENT_PROV_CRED_FAIL:
-      g_failed = true;
-      break;
-    case ARDUINO_EVENT_PROV_CRED_SUCCESS:
-      g_saved = true;
-      break;
-    case ARDUINO_EVENT_PROV_END:
-      g_ended = true;
-      break;
     default:
       break;
   }
@@ -71,6 +61,7 @@ static const char* note_text(int note) {
     case 1: return "Phone joined hotspot";
     case 2: return "Phone left hotspot";
     case 3: return "Phone is connected";
+    case 4: return "Setup page opened";
     default: return "";
   }
 }
@@ -87,55 +78,132 @@ static void wait_for_tap(const EveSetupUi& ui) {
   }
 }
 
+// ---- the setup page ----
+
+static const char PAGE_HEAD[] =
+    "<!doctype html><html><head><meta charset=utf-8>"
+    "<meta name=viewport content='width=device-width,initial-scale=1'><title>EVE Wi-Fi</title>"
+    "<style>body{font:17px -apple-system,Helvetica,Arial,sans-serif;background:#0b1730;color:#fff;"
+    "margin:0;padding:22px;max-width:480px}h1{font-size:24px;margin:0 0 6px}"
+    "p{color:#b8c4dd;line-height:1.4}label{display:block;margin:18px 0 6px;color:#9fb0d0;font-size:14px}"
+    "select,input{width:100%;box-sizing:border-box;font-size:18px;padding:12px;border-radius:10px;"
+    "border:0;background:#fff;color:#111}button{width:100%;margin-top:24px;padding:14px;font-size:19px;"
+    "border:0;border-radius:12px;background:#35d2ff;color:#04223a;font-weight:700}"
+    ".err{background:#5a1d2b;padding:10px 12px;border-radius:10px}</style></head><body>";
+
+static void send_page(int code, const String& body) {
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(code, "text/html", String(PAGE_HEAD) + body + "</body></html>");
+}
+
+static String form_page(const char* error) {
+  String b = "<h1>Connect EVE to Wi-Fi</h1><p>Pick your home Wi-Fi and type its password. "
+             "EVE saves it and restarts.</p>";
+  if (error && *error) b += String("<p class=err>") + error + "</p>";
+  b += "<form method=POST action=/save><label>Wi-Fi network</label><select name=ssid>";
+  char esc[200];
+  for (int i = 0; i < g_network_count; i++) {
+    eve_html_escape(esc, sizeof(esc), g_networks[i].c_str());
+    b += String("<option value=\"") + esc + "\">" + esc + "</option>";
+  }
+  b += "<option value=''>Other (type it below)</option></select>"
+       "<label>Or type the network name</label><input name=manual autocapitalize=none "
+       "autocorrect=off placeholder='Only if it is not in the list'>"
+       "<label>Password</label><input name=pass type=password autocapitalize=none autocorrect=off>"
+       "<button type=submit>Connect</button></form>";
+  return b;
+}
+
+static void handle_root() {
+  g_note = 4;
+  send_page(200, form_page(nullptr));
+}
+
+static void handle_save() {
+  String ssid = g_server.arg("manual");
+  ssid.trim();
+  if (ssid.isEmpty()) ssid = g_server.arg("ssid");
+  const String pass = g_server.arg("pass");
+  if (!eve_wifi_credentials_ok(ssid.c_str(), pass.c_str())) {
+    send_page(400, form_page("Choose a network. A Wi-Fi password has 8 to 63 characters."));
+    return;
+  }
+  g_pending_ssid = ssid;
+  g_pending_pass = pass;
+  g_pending = true;
+  send_page(200,
+            "<h1>Trying to connect...</h1><p>Look at the robot's screen.</p>"
+            "<p><b>WIFI SAVED</b>: you are done. EVE restarts and joins your Wi-Fi.</p>"
+            "<p><b>WIFI FAILED</b>: the password was wrong. Join the EVE hotspot again and retry.</p>");
+}
+
+// Phones probe a few well-known addresses to find out whether a hotspot has internet.
+// Sending them to the setup page makes the page open by itself.
+static void handle_redirect() {
+  g_server.sendHeader("Location", "http://192.168.4.1/", true);
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(302, "text/plain", "");
+}
+
+static void scan_networks() {
+  g_network_count = 0;
+  WiFi.mode(WIFI_STA);
+  const int found = WiFi.scanNetworks();
+  for (int i = 0; i < found && g_network_count < MAX_NETWORKS; i++) {
+    const String ssid = WiFi.SSID(i);
+    if (ssid.isEmpty()) continue;
+    bool seen = false;
+    for (int j = 0; j < g_network_count; j++) {
+      if (g_networks[j] == ssid) seen = true;
+    }
+    if (!seen) g_networks[g_network_count++] = ssid;
+  }
+  WiFi.scanDelete();
+}
+
 void eve_setup_run(const EveSetupUi& ui) {
   WiFi.onEvent(on_event);
+  ui.show_text("WIFI SETUP", "looking for Wi-Fi");
+  scan_networks();
 
   uint8_t mac[6] = {0};
   esp_read_mac(mac, ESP_MAC_WIFI_STA);
   char name[16];
   char password[11];  // hotspot password, 10 characters
-  char pop[11];       // proof-of-possession code
-  char qr[200];
+  char qr[80];
   eve_setup_name(name, sizeof(name), mac);
   eve_gen_code(password, 10, rnd32);
-  eve_gen_code(pop, 10, rnd32);
-  if (eve_build_setup_qr(qr, sizeof(qr), name, password, pop) < 0) {
+  if (eve_build_wifi_qr(qr, sizeof(qr), name, password) < 0) {
     ui.show_text("SETUP ERROR", "restarting");
     delay(2000);
     ESP.restart();
   }
+  g_name = name;
 
-  g_got_creds = g_failed = g_saved = g_ended = false;
+  g_pending = false;
   g_note = 0;
-  // The Arduino WiFiProv class also links the Bluetooth stack (about 800 KB), which does
-  // not fit next to the face images. So this starts the hotspot-only scheme directly.
-  wifiLowLevelInit(true);
-  wifi_prov_mgr_config_t config;
-  memset(&config, 0, sizeof(config));
-  config.scheme = wifi_prov_scheme_softap;
-  const wifi_prov_event_handler_t scheme_handler = WIFI_PROV_EVENT_HANDLER_NONE;
-  memcpy(&config.scheme_event_handler, &scheme_handler, sizeof(scheme_handler));
-  const esp_err_t init_err = wifi_prov_mgr_init(config);
-  const esp_err_t start_err =
-      init_err == ESP_OK
-          // Security 1: X25519 key exchange, AES-CTR, and the pop code as the shared secret.
-          ? wifi_prov_mgr_start_provisioning(WIFI_PROV_SECURITY_1, pop, name, password)
-          : init_err;
-  if (init_err != ESP_OK || start_err != ESP_OK) {
-    Serial.printf("SETUP: could not start (init=%d start=%d)\n", (int)init_err, (int)start_err);
+  WiFi.mode(WIFI_AP_STA);
+  // WPA2, channel 1, hidden=false, at most 2 phones.
+  if (!WiFi.softAP(name, password, 1, 0, 2)) {
     ui.show_text("SETUP ERROR", "restarting");
     delay(2000);
     ESP.restart();
   }
-  // Only the screen carries the codes. Nothing secret goes to the serial log.
-  Serial.printf("SETUP: hotspot %s is up, scan the QR on the robot screen\n", name);
+  delay(100);
+  g_dns.start(53, "*", WiFi.softAPIP());
+  g_server.on("/", HTTP_GET, handle_root);
+  g_server.on("/save", HTTP_POST, handle_save);
+  g_server.onNotFound(handle_redirect);
+  g_server.begin();
+  // Only the screen carries the password. Nothing secret goes to the serial log.
+  Serial.printf("SETUP: hotspot %s is up (%d networks nearby)\n", name, g_network_count);
 
   bool codes_page = false;
   bool pad_was_down = ui.pad_down();
   int shown_note = 0;
   auto draw_page = [&]() {
     if (codes_page) {
-      ui.show_codes(name, password, pop);
+      ui.show_codes(name, password);
     } else {
       ui.show_qr(qr);
     }
@@ -145,23 +213,31 @@ void eve_setup_run(const EveSetupUi& ui) {
 
   const uint32_t started = millis();
   while ((uint32_t)(millis() - started) < EVE_SETUP_WINDOW_MS) {
-    delay(50);
-    if (g_saved) {
-      ui.show_text("WIFI SAVED", "restarting");
+    g_dns.processNextRequest();
+    g_server.handleClient();
+    delay(5);
+
+    if (g_pending) {
+      g_pending = false;
+      ui.show_text("CONNECTING", "please wait");
+      WiFi.begin(g_pending_ssid.c_str(), g_pending_pass.c_str());  // also saves them in flash
       const uint32_t t0 = millis();
-      while (!g_ended && (uint32_t)(millis() - t0) < 5000) delay(50);  // let the phone get its answer
-      delay(500);
-      ESP.restart();
-    }
-    if (g_failed) {
-      g_failed = false;
-      g_got_creds = false;
+      while (WiFi.status() != WL_CONNECTED && (uint32_t)(millis() - t0) < CONNECT_TIMEOUT_MS) {
+        g_dns.processNextRequest();
+        g_server.handleClient();
+        delay(50);
+      }
+      if (WiFi.status() == WL_CONNECTED) {
+        Serial.println("SETUP: connected, saving and restarting");
+        ui.show_text("WIFI SAVED", "restarting");
+        delay(2500);
+        ESP.restart();
+      }
+      Serial.println("SETUP: could not connect with those details");
+      WiFi.disconnect(false, true);  // forget the details that did not work
       ui.show_text("WIFI FAILED", "check password");
       delay(3500);
       draw_page();
-    } else if (g_got_creds) {
-      g_got_creds = false;
-      ui.show_text("CONNECTING", "please wait");
     }
 
     // A tap on the pad flips between the QR and the big-letter codes.
@@ -180,11 +256,11 @@ void eve_setup_run(const EveSetupUi& ui) {
   }
 
   // The window is over: close the hotspot so it cannot be tried forever.
-  wifi_prov_mgr_stop_provisioning();
-  delay(500);
+  g_server.stop();
+  g_dns.stop();
   WiFi.softAPdisconnect(true);
   eve_setup_wipe();  // never keep details that were tried and failed
   ui.show_text("SETUP PAUSED", "tap the pad to retry");
   wait_for_tap(ui);
-  ESP.restart();  // a fresh session with new codes
+  ESP.restart();  // a fresh session with a new password
 }

@@ -43,19 +43,44 @@ int main() {
   eve_setup_name(name, sizeof(name), mac);
   expect_true(strcmp(name, "EVE-A1B2C3") == 0, "setup name from MAC tail");
 
-  // QR payload.
-  char qr[200];
-  const int n = eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M4PH9X", "H4T7WN3Y");
+  // Wi-Fi QR payload.
+  char qr[100];
+  const int n = eve_build_wifi_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M4PH9XRT");
   expect_true(n > 0 && (size_t)n == strlen(qr), "qr length matches");
-  expect_true(strstr(qr, "\"transport\":\"softap\"") != nullptr, "qr says softap");
-  expect_true(strstr(qr, "\"security\":1") != nullptr, "qr asks for security 1");
-  expect_true(strstr(qr, "\"pop\":\"H4T7WN3Y\"") != nullptr, "qr carries the pop");
-  expect_true(strstr(qr, "\"password\":\"K7M4PH9X\"") != nullptr, "qr carries the hotspot password");
-  expect_true(strstr(qr, "\"name\":\"EVE-A1B2C3\"") != nullptr, "qr carries the name");
-  expect_true(eve_build_setup_qr(qr, 20, "EVE-A1B2C3", "K7M4PH9X", "H4T7WN3Y") == -1, "too small buffer fails");
-  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE\"X", "K7M4PH9X", "H4T7WN3Y") == -1, "quote in name fails");
-  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "", "H4T7WN3Y") == -1, "empty password fails");
-  expect_true(eve_build_setup_qr(qr, sizeof(qr), "EVE-A1B2C3", "K7M4PH9X", nullptr) == -1, "null pop fails");
+  expect_true(strcmp(qr, "WIFI:T:WPA;S:EVE-A1B2C3;P:K7M4PH9XRT;;") == 0, "qr is the standard wifi format");
+  expect_true(eve_build_wifi_qr(qr, 10, "EVE-A1B2C3", "K7M4PH9XRT") == -1, "too small buffer fails");
+  expect_true(eve_build_wifi_qr(qr, sizeof(qr), "EVE;X", "K7M4PH9XRT") == -1, "semicolon in name fails");
+  expect_true(eve_build_wifi_qr(qr, sizeof(qr), "EVE-A1B2C3", "") == -1, "empty password fails");
+  expect_true(eve_build_wifi_qr(qr, sizeof(qr), "EVE-A1B2C3", nullptr) == -1, "null password fails");
+
+  // Credentials from the setup page.
+  expect_true(eve_wifi_credentials_ok("Home", "password1"), "normal wifi is fine");
+  expect_true(eve_wifi_credentials_ok("Cafe", ""), "open network is fine");
+  expect_true(!eve_wifi_credentials_ok("", "password1"), "empty name fails");
+  expect_true(!eve_wifi_credentials_ok("Home", "short"), "7 char password fails");
+  expect_true(!eve_wifi_credentials_ok("Home", "1234567"), "7 digit password fails");
+  expect_true(eve_wifi_credentials_ok("Home", "12345678"), "8 char password is fine");
+  char long63[64];
+  memset(long63, 'a', 63);
+  long63[63] = '\0';
+  expect_true(eve_wifi_credentials_ok("Home", long63), "63 char password is fine");
+  char long64[65];
+  memset(long64, 'a', 64);
+  long64[64] = '\0';
+  expect_true(!eve_wifi_credentials_ok("Home", long64), "64 char password fails");
+  char ssid33[34];
+  memset(ssid33, 'n', 33);
+  ssid33[33] = '\0';
+  expect_true(!eve_wifi_credentials_ok(ssid33, "password1"), "33 byte name fails");
+
+  // HTML escaping.
+  char esc[64];
+  expect_true(eve_html_escape(esc, sizeof(esc), "a<b>&\"'x") && strcmp(esc, "a&lt;b&gt;&amp;&quot;&#39;x") == 0,
+              "html special characters are escaped");
+  expect_true(eve_html_escape(esc, sizeof(esc), "Home Wi-Fi") && strcmp(esc, "Home Wi-Fi") == 0, "plain text is unchanged");
+  char tiny[6];
+  expect_true(!eve_html_escape(tiny, sizeof(tiny), "<<<<") && strlen(tiny) < sizeof(tiny), "overflow is refused and terminated");
+  expect_true(eve_html_escape(esc, sizeof(esc), "") && esc[0] == '\0', "empty input");
 
   // Hold detector.
   EveHold h;
