@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from registry import (
+    PLAIN_TEXT,
     Action,
     CommandError,
     clip,
@@ -14,7 +15,11 @@ from registry import (
     osascript,
     register,
     split_fields,
+    plain_text,
+    whole_number,
 )
+
+EVENT_TITLE = PLAIN_TEXT
 
 MAX_WINDOW_DAYS = 62
 MAX_LISTED = 12
@@ -145,5 +150,108 @@ def _run_next(_arg: str, run) -> dict:
     return ok("next event: " + describe(events[0]))
 
 
+UPDATE_EVENT_SCRIPT = (
+    """
+on run argv
+  set eventTitle to item 1 of argv
+  set oldStart to my dateFromIso(item 2 of argv)
+  set newTitle to item 3 of argv
+  set newStart to my dateFromIso(item 4 of argv)
+  set newEnd to my dateFromIso(item 5 of argv)
+  set changed to 0
+  tell application "Calendar"
+    repeat with c in calendars
+      try
+        set candidates to (every event of c whose summary is eventTitle)
+        repeat with e in candidates
+          set s to start date of e
+          if (year of s = year of oldStart) and (month of s as integer = month of oldStart as integer) and (day of s = day of oldStart) and (hours of s = hours of oldStart) and (minutes of s = minutes of oldStart) then
+            set start date of e to newStart
+            set end date of e to newEnd
+            set summary of e to newTitle
+            set changed to changed + 1
+          end if
+        end repeat
+      end try
+    end repeat
+    activate
+  end tell
+  if changed is 0 then return "missing"
+  return "updated"
+end run
+"""
+    + ISO_HELPERS
+)
+
+
+def _parse_update(body: str) -> str:
+    fields = split_fields(
+        body, 5, "UPDATE_CALENDAR_EVENT needs title, old start, new title, new start, and new end"
+    )
+    title = plain_text(fields[0], "event title", EVENT_TITLE)
+    new_title = plain_text(fields[2], "new event title", EVENT_TITLE)
+    old_start, new_start, new_end = fields[1], fields[3], fields[4]
+    for value in (old_start, new_start, new_end):
+        iso_time(value)
+    if new_start >= new_end:
+        raise CommandError("event end must be after start")
+    return f"{title} | {old_start} | {new_title} | {new_start} | {new_end}"
+
+
+def _run_update(arg: str, run) -> dict:
+    fields = [part.strip() for part in arg.split(" | ")]
+    result = osascript(run, UPDATE_EVENT_SCRIPT, *fields)
+    if result.returncode != 0:
+        return fail("calendar event was not changed")
+    if (result.stdout or "").strip() == "updated":
+        return ok("calendar event updated")
+    return fail("calendar event was not found")
+
+
+def _parse_free(body: str) -> str:
+    start, end, minutes_raw = split_fields(body, 3, "FIND_FREE_TIME needs start, end, and minutes")
+    iso_time(start)
+    iso_time(end)
+    if start >= end:
+        raise CommandError("end must be after start")
+    if datetime.fromisoformat(end) - datetime.fromisoformat(start) > timedelta(days=14):
+        raise CommandError("window is longer than 14 days")
+    minutes = whole_number(minutes_raw, 5, 480, "minutes")
+    return f"{start} | {end} | {minutes}"
+
+
+def free_slots(events, start: str, end: str, minutes: int) -> list[tuple[str, str]]:
+    """Gaps of at least `minutes` between start and end that no event covers."""
+    cursor = datetime.fromisoformat(start)
+    stop = datetime.fromisoformat(end)
+    need = timedelta(minutes=minutes)
+    slots = []
+    for ev_start, ev_end, _title in sorted(events):
+        begin = datetime.fromisoformat(ev_start)
+        finish = datetime.fromisoformat(ev_end)
+        if begin - cursor >= need:
+            slots.append((cursor, min(begin, stop)))
+        cursor = max(cursor, finish)
+        if cursor >= stop:
+            break
+    if stop - cursor >= need:
+        slots.append((cursor, stop))
+    return [(a.strftime("%Y-%m-%dT%H:%M:%S"), b.strftime("%Y-%m-%dT%H:%M:%S")) for a, b in slots]
+
+
+def _run_free(arg: str, run) -> dict:
+    start, end, minutes_raw = [part.strip() for part in arg.split(" | ")]
+    events = _fetch(run, start, end)
+    if events is None:
+        return fail("could not read the calendar")
+    slots = free_slots(events, start, end, int(minutes_raw))
+    if not slots:
+        return ok(f"no free slot of {minutes_raw} minutes in that time")
+    shown = [f"{a[:10]} {a[11:16]}-{b[11:16]}" for a, b in slots[:6]]
+    return ok("free: " + "; ".join(shown))
+
+
 register(Action("LIST_CALENDAR_EVENTS", True, _parse_list, _run_list))
 register(Action("NEXT_CALENDAR_EVENT", False, lambda body: body, _run_next))
+register(Action("UPDATE_CALENDAR_EVENT", True, _parse_update, _run_update))
+register(Action("FIND_FREE_TIME", True, _parse_free, _run_free))

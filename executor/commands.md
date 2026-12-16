@@ -50,6 +50,14 @@ Calendar reads can take several seconds on a Mac with many calendars, so the ser
 
 macOS has no direct switch for Do Not Disturb, so Focus needs two Shortcuts you create once in the Shortcuts app: `Eve Focus On` and `Eve Focus Off`. Each has one action, "Set Focus", set to turn Do Not Disturb on or off. Timers live in the running executor, so they stop if the executor restarts.
 
+## Calendar edits and reminders
+
+| Command | Syntax | What it does | Parameters |
+| --- | --- | --- | --- |
+| Move or rename an event | `UPDATE_CALENDAR_EVENT <title> \| <old_start> \| <new_title> \| <new_start> \| <new_end>` | Finds the event by title and start, then changes its title, start, and end. | Times are local `YYYY-MM-DDTHH:MM:SS`. Use the same title to keep the name |
+| Find free time | `FIND_FREE_TIME <start> \| <end> \| <minutes>` | Returns up to 6 gaps of at least that length, between the two times. | Window at most 14 days. `minutes`: 5 to 480 |
+| List reminders | `LIST_REMINDERS` | Returns up to 15 open reminders. | None |
+
 ## Additional commands
 
 These actions are defined here and are not implemented in the helper yet.

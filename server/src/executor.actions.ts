@@ -108,3 +108,34 @@ ACTIONS.START_TIMER = {
 ACTIONS.CANCEL_TIMER = { takesArgs: true, parse: (body) => plainText(body, SHORT_NAME) };
 
 ACTIONS.LIST_TIMERS = { takesArgs: false, parse: noArgs };
+
+ACTIONS.UPDATE_CALENDAR_EVENT = {
+  takesArgs: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 5);
+    if (!parts) return null;
+    const [title, oldStart, newTitle, newStart, newEnd] = parts;
+    if (!plainText(title) || !plainText(newTitle)) return null;
+    if (!isoTime(oldStart) || !isoTime(newStart) || !isoTime(newEnd)) return null;
+    if (newStart >= newEnd) return null;
+    return `${title} | ${oldStart} | ${newTitle} | ${newStart} | ${newEnd}`;
+  },
+};
+
+ACTIONS.FIND_FREE_TIME = {
+  takesArgs: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 3);
+    if (!parts) return null;
+    const [start, end, minutesRaw] = parts;
+    if (!isoTime(start) || !isoTime(end) || start >= end) return null;
+    if (ms(end) - ms(start) > 14 * 86_400_000) return null;
+    const minutes = wholeNumber(minutesRaw, 5, 480);
+    if (minutes === null) return null;
+    return `${start} | ${end} | ${minutes}`;
+  },
+};
+
+ACTIONS.LIST_REMINDERS = { takesArgs: false, timeoutMs: SLOW_CALENDAR_MS, parse: noArgs };

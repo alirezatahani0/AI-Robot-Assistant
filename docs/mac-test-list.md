@@ -32,3 +32,16 @@ Focus needs a one-time setup. In the Shortcuts app, create two Shortcuts: `Eve F
 | "Set a timer for 20 minutes called tea" then "What timers are running?" | Eve lists Pomodoro and tea. |
 | "Cancel the tea timer" | Eve confirms, and the timer never rings. |
 | "Cancel the banana timer" | Eve says there is no such timer. |
+
+## Batch 3: calendar edits, free time, reminders
+
+| Say | Expect |
+| --- | --- |
+| "Add a test meeting tomorrow at 3 pm for one hour" | Eve adds it (this is the event to edit next). |
+| "Move my test meeting tomorrow from 3 pm to 4 pm" | Eve moves it. Calendar shows 4 pm to 5 pm. |
+| "Rename my test meeting at 4 pm tomorrow to team sync" | The title changes to "team sync". |
+| "Move my banana meeting tomorrow to 5 pm" | Eve says she could not find it. |
+| "When am I free tomorrow for an hour between 9 and 5?" | Eve offers the open slots. |
+| "Find me 30 free minutes this week" | Eve lists the first free slots (slow: up to about 10 seconds). |
+| "What are my open reminders?" | Eve reads your open reminders. |
+| "Remind me to buy tea" then "What are my reminders?" | Buy tea is in the list. |
