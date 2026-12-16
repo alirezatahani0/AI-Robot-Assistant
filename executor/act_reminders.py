@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from registry import Action, fail, ok, osascript, register
+from registry import Action, fail, iso_time, ok, osascript, plain_text, register, split_fields
 
 MAX_LISTED = 15
 
@@ -36,3 +36,78 @@ def _run_list(_arg: str, run) -> dict:
 
 
 register(Action("LIST_REMINDERS", False, lambda body: body, _run_list))
+
+
+COMPLETE_SCRIPT = """
+on run argv
+  set target to item 1 of argv
+  set changed to 0
+  tell application "Reminders"
+    set found to (every reminder whose name is target and completed is false)
+    repeat with r in found
+      set completed of r to true
+      set changed to changed + 1
+    end repeat
+  end tell
+  if changed is 0 then return "missing"
+  return "done"
+end run
+"""
+
+DUE_SCRIPT = """
+on run argv
+  set theName to item 1 of argv
+  set dueDate to my dateFromIso(item 2 of argv)
+  tell application "Reminders"
+    make new reminder with properties {name:theName, due date:dueDate}
+  end tell
+  return "saved"
+end run
+
+on dateFromIso(isoText)
+  set y to (text 1 thru 4 of isoText) as integer
+  set mo to (text 6 thru 7 of isoText) as integer
+  set d to (text 9 thru 10 of isoText) as integer
+  set h to (text 12 thru 13 of isoText) as integer
+  set mi to (text 15 thru 16 of isoText) as integer
+  set stamp to current date
+  set day of stamp to 1
+  set year of stamp to y
+  set month of stamp to mo
+  set day of stamp to d
+  set hours of stamp to h
+  set minutes of stamp to mi
+  set seconds of stamp to 0
+  return stamp
+end dateFromIso
+"""
+
+
+def _parse_complete(body: str) -> str:
+    return plain_text(body, "reminder text")
+
+
+def _run_complete(arg: str, run) -> dict:
+    result = osascript(run, COMPLETE_SCRIPT, arg)
+    if result.returncode != 0:
+        return fail("the reminder was not changed")
+    if (result.stdout or "").strip() == "done":
+        return ok(f"reminder {arg} marked done")
+    return fail(f"no open reminder named {arg}")
+
+
+def _parse_due(body: str) -> str:
+    text, when = split_fields(body, 2, "SET_REMINDER_DUE needs text and a time")
+    return f"{plain_text(text, 'reminder text')} | {iso_time(when)}"
+
+
+def _run_due(arg: str, run) -> dict:
+    text, when = [part.strip() for part in arg.split(" | ")]
+    result = osascript(run, DUE_SCRIPT, text, when)
+    if result.returncode != 0:
+        return fail("the reminder was not saved")
+    return ok(f"reminder {text} saved for {when[:10]} {when[11:16]}")
+
+
+register(Action("COMPLETE_REMINDER", True, _parse_complete, _run_complete))
+register(Action("SET_REMINDER_DUE", True, _parse_due, _run_due))

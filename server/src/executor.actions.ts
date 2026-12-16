@@ -237,3 +237,26 @@ ACTIONS.START_CALL = {
   needsConfirm: true,
   parse: (body) => (isHandle(body.trim()) ? body.trim() : null),
 };
+
+const FOLDERS = ["desktop", "documents", "downloads", "pictures", "music", "movies", "home"];
+const folderName = (body: string): string | null => (FOLDERS.includes(body.trim()) ? body.trim() : null);
+
+ACTIONS.COMPLETE_REMINDER = { takesArgs: true, timeoutMs: SLOW_CALENDAR_MS, parse: (body) => plainText(body) };
+ACTIONS.SET_REMINDER_DUE = {
+  takesArgs: true,
+  parse(body) {
+    const parts = splitFields(body, 2);
+    if (!parts) return null;
+    const text = plainText(parts[0]);
+    if (!text || !isoTime(parts[1])) return null;
+    return `${text} | ${parts[1]}`;
+  },
+};
+
+ACTIONS.QUIT_APP = { takesArgs: true, parse: (body) => plainText(body, SHORT_NAME) };
+ACTIONS.HIDE_APP = { takesArgs: true, parse: (body) => plainText(body, SHORT_NAME) };
+ACTIONS.GET_CLIPBOARD = { takesArgs: false, parse: noArgs };
+ACTIONS.SET_CLIPBOARD = { takesArgs: true, parse: (body) => plainText(body) };
+ACTIONS.OPEN_FOLDER = { takesArgs: true, parse: folderName };
+ACTIONS.LIST_RECENT_FILES = { takesArgs: true, parse: folderName };
+ACTIONS.GET_DISK = { takesArgs: false, parse: noArgs };

@@ -106,3 +106,25 @@ macOS asks for permission for Contacts, Messages, and Mail the first time. Test 
 | "Read my latest emails" | Eve reads sender and subject for 5 emails. |
 | "Draft an email to me at your own address about lunch saying are you free on Friday" | A draft opens in Mail. It is not sent. |
 | "Call Sam on FaceTime" | Eve asks for a yes, then FaceTime opens for that number. |
+
+## Batch 8: reminders with a time, apps, clipboard, folders, briefing
+
+| Say | Expect |
+| --- | --- |
+| "Remind me to call the bank tomorrow at 9:30" | A reminder with that due time appears in Reminders. |
+| "Mark the call the bank reminder as done" | The reminder is ticked off. |
+| "Mark the banana reminder as done" | Eve says there is no open reminder with that name. |
+| "Hide Safari" / "Quit Safari" | Safari hides, then quits. |
+| "What's on my clipboard?" | Eve reads what you last copied. |
+| "Copy hello world to my clipboard" | Paste somewhere and check. |
+| "Open my downloads folder" | Finder opens Downloads. |
+| "What are my latest files on the desktop?" | Eve names the 5 newest files. |
+| "How much disk space do I have?" | Eve gives free and total space. |
+| "Give me my morning briefing" | Eve says the time, today's events, open reminders and the weather in a short summary. |
+
+## If something fails
+
+- Say "what did the Mac say?" and Eve reads the status.
+- The executor window or terminal log shows each command as accepted or rejected.
+- Permission errors mention what to allow in System Settings, Privacy and Security (Automation, Accessibility, Screen Recording, Contacts).
+- Restart the server and the executor after any code change.

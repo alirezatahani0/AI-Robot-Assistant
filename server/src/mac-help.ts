@@ -49,6 +49,15 @@ export const MAC_SYNTAX: string[] = [
   "LIST_MAIL",
   "DRAFT_MAIL <email> | <subject> | <text>",
   "START_CALL <phone number or email>",
+  "COMPLETE_REMINDER <text>",
+  "SET_REMINDER_DUE <text> | <time>",
+  "QUIT_APP <name>",
+  "HIDE_APP <name>",
+  "GET_CLIPBOARD",
+  "SET_CLIPBOARD <text>",
+  "OPEN_FOLDER <desktop|documents|downloads|pictures|music|movies|home>",
+  "LIST_RECENT_FILES <desktop|documents|downloads|pictures|music|movies|home>",
+  "GET_DISK",
 ];
 
 export const MAC_RULES: string[] = [
@@ -66,4 +75,7 @@ export const MAC_RULES: string[] = [
   "For music, use PLAY_MEDIA, PAUSE_MEDIA, NEXT_TRACK, PREVIOUS_TRACK, PLAY_PLAYLIST with a playlist name, and GET_NOW_PLAYING to say what is playing. These control the Music app on the Mac.",
   "To look someone up, call FIND_CONTACT. COUNT_UNREAD_MAIL and LIST_MAIL read the inbox. DRAFT_MAIL opens a draft in Mail and never sends it.",
   "SEND_MESSAGE and START_CALL reach other people, so first say who and exactly what, ask the user to confirm, and wait for a clear yes. Only then call run_mac_command with confirmed true. If they say no or change anything, do not send.",
+  "A reminder with a time uses SET_REMINDER_DUE with a local time like 2026-12-17T09:30:00. To tick one off, use COMPLETE_REMINDER with its exact text (call LIST_REMINDERS first if unsure).",
+  "QUIT_APP closes an app and HIDE_APP hides its windows. GET_CLIPBOARD reads what the user copied last, SET_CLIPBOARD copies text. OPEN_FOLDER and LIST_RECENT_FILES work on the user's common folders only. GET_DISK says the free space.",
+  "For a morning briefing, run these one at a time and then say a short summary in the user's language: GET_TIME, LIST_CALENDAR_EVENTS for today, LIST_REMINDERS, and GET_WEATHER. If one fails, skip it and carry on. Keep it under about 30 seconds of speech.",
 ];

@@ -211,6 +211,42 @@
   [
    "START_CALL +4915112345678",
    "START_CALL +4915112345678"
+  ],
+  [
+   "COMPLETE_REMINDER Buy tea",
+   "COMPLETE_REMINDER Buy tea"
+  ],
+  [
+   "SET_REMINDER_DUE Call the bank | 2026-12-17T09:30:00",
+   "SET_REMINDER_DUE Call the bank | 2026-12-17T09:30:00"
+  ],
+  [
+   "QUIT_APP Safari",
+   "QUIT_APP Safari"
+  ],
+  [
+   "HIDE_APP Google Chrome",
+   "HIDE_APP Google Chrome"
+  ],
+  [
+   "GET_CLIPBOARD",
+   "GET_CLIPBOARD"
+  ],
+  [
+   "SET_CLIPBOARD Hello world",
+   "SET_CLIPBOARD Hello world"
+  ],
+  [
+   "OPEN_FOLDER downloads",
+   "OPEN_FOLDER downloads"
+  ],
+  [
+   "LIST_RECENT_FILES desktop",
+   "LIST_RECENT_FILES desktop"
+  ],
+  [
+   "GET_DISK",
+   "GET_DISK"
   ]
  ],
  "invalid": [
@@ -326,6 +362,27 @@
   "START_CALL Sam",
   "START_CALL 123",
   "START_CALL +49151 12345; id",
-  "START_CALL facetime://x"
+  "START_CALL facetime://x",
+  "COMPLETE_REMINDER",
+  "COMPLETE_REMINDER a/b",
+  "COMPLETE_REMINDER $(id)",
+  "SET_REMINDER_DUE Call",
+  "SET_REMINDER_DUE Call | tomorrow",
+  "SET_REMINDER_DUE Call | 2026-02-30T09:00:00",
+  "QUIT_APP",
+  "QUIT_APP ../x",
+  "QUIT_APP Safari; id",
+  "HIDE_APP",
+  "GET_CLIPBOARD now",
+  "SET_CLIPBOARD",
+  "SET_CLIPBOARD a/b",
+  "OPEN_FOLDER",
+  "OPEN_FOLDER /etc",
+  "OPEN_FOLDER ../..",
+  "OPEN_FOLDER Desktop",
+  "OPEN_FOLDER library",
+  "LIST_RECENT_FILES",
+  "LIST_RECENT_FILES /",
+  "GET_DISK now"
  ]
 }

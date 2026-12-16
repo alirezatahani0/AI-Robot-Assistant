@@ -6,7 +6,7 @@ Command names are uppercase. Parameters follow the command name, separated by sp
 
 ## First commands
 
-These are the first actions for the Mac helper.
+These were the first actions for the Mac helper.
 
 | Command | Syntax | What it does | Parameters |
 | --- | --- | --- | --- |
@@ -113,43 +113,34 @@ Media control covers the Music app only. Spotify is not included.
 | Draft an email | `DRAFT_MAIL <email> \| <subject> \| <text>` | Opens a draft in Mail. It is never sent. | An email address, subject, and plain text |
 | Start a call | `START_CALL <phone or email>` | Opens FaceTime to that address. Needs a spoken yes. FaceTime may still ask you to press Call. | A phone number (digits, optional `+`) or email |
 
-## Additional commands
-
-These actions are defined here and are not implemented in the helper yet.
+## Reminders with a time, apps, clipboard, and folders
 
 | Command | Syntax | What it does | Parameters |
 | --- | --- | --- | --- |
-| Open a URL | `OPEN_URL <url>` | Opens the URL in the default browser. | `url`: a full address, including `https://` |
-| Open a file or folder | `OPEN_PATH <path>` | Opens a file or folder on this Mac. | `path`: an absolute path |
-| Search the web | `SEARCH_WEB <query>` | Opens a web search for the query. | `query`: the search words |
-| Send a message | `SEND_MESSAGE <recipient> \| <text>` | Sends a message to one recipient. | `recipient`: the contact name or address. `text`: the message. A `\|` separates the two |
-| Set volume | `SET_VOLUME <level>` | Sets the Mac output volume. | `level`: a whole number from 0 to 100 |
-| Set dark mode | `SET_DARKMODE <state>` | Turns dark mode on or off. | `state`: `on` or `off` |
-| Toggle dark mode | `TOGGLE_DARKMODE` | Switches dark mode to the other state. | None |
-| Take a screenshot | `TAKE_SCREENSHOT` | Captures the screen and saves the image. | None |
-| Lock the screen | `LOCK_SCREEN` | Locks the Mac screen. | None |
-| Play media | `PLAY_MEDIA` | Starts or resumes the current media. | None |
-| Pause media | `PAUSE_MEDIA` | Pauses the current media. | None |
-| Get the time | `GET_TIME` | Returns the current local time. | None |
-| Get the weather | `GET_WEATHER` | Returns the current local weather. | None |
-| Open a website | `OPEN_SITE <name>` | Opens a known website by short name. | `name`: one of `calendar`, `mail`, `maps`, `news`, `weather` |
+| Reminder with a time | `SET_REMINDER_DUE <text> \| <time>` | Creates a reminder due at that local time. | `time`: `YYYY-MM-DDTHH:MM:SS` |
+| Tick off a reminder | `COMPLETE_REMINDER <text>` | Marks the open reminder with that exact text as done. | Exact text |
+| Quit an app | `QUIT_APP <name>` | Quits the named app. | App name |
+| Hide an app | `HIDE_APP <name>` | Hides the named app's windows. Needs System Events control. | App name |
+| Read the clipboard | `GET_CLIPBOARD` | Returns the first 300 characters of the clipboard. Anything copied, including a password, can be read out. | None |
+| Write the clipboard | `SET_CLIPBOARD <text>` | Copies the text. | Plain words |
+| Open a folder | `OPEN_FOLDER <name>` | Opens one of your common folders in Finder. | `desktop`, `documents`, `downloads`, `pictures`, `music`, `movies`, or `home` |
+| Recent files | `LIST_RECENT_FILES <name>` | Returns the 5 newest files in that folder. | Same folder names |
+| Disk space | `GET_DISK` | Returns free and total space. | None |
+
+Arbitrary paths are not accepted. Only the named folders are.
+
+A morning briefing is not a command. Eve runs `GET_TIME`, `LIST_CALENDAR_EVENTS`, `LIST_REMINDERS`, and `GET_WEATHER` one after another and summarises them.
 
 Examples:
 
-- `OPEN_URL https://example.com`
-- `OPEN_PATH /Users/alireza/Documents`
-- `SEARCH_WEB desk robot`
-- `SEND_MESSAGE Sam \| Running late`
+- `OPEN_APP Safari`
+- `SET_REMINDER Buy tea`
+- `SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30`
+- `DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00`
+- `LIST_CALENDAR_EVENTS 2026-12-17T00:00:00 | 2026-12-18T00:00:00`
+- `START_TIMER 600 | Tea`
 - `SET_VOLUME 40`
-- `SET_DARKMODE on`
-- `TOGGLE_DARKMODE`
-- `TAKE_SCREENSHOT`
-- `LOCK_SCREEN`
-- `PLAY_MEDIA`
-- `PAUSE_MEDIA`
-- `GET_TIME`
-- `GET_WEATHER`
-- `OPEN_SITE maps`
+- `OPEN_URL https://example.com`
 
 ## Result
 
