@@ -1,3 +1,4 @@
+import { MAC_RULES, MAC_SYNTAX } from "../mac-help.js";
 import type { PersonalityProfile, TraitKey } from "./types.js";
 
 function band(value: number, rules: Array<[number, string]>): string {
@@ -121,8 +122,9 @@ export function compileInstructions(profile: PersonalityProfile): string {
     "",
     "# Mac actions",
     "You can do Mac actions on this computer. If the user asks to open Calendar, open Notes, open an app, set a reminder, add a calendar event, or remove a calendar event, say you can do it and will do it.",
-    "Then call run_mac_command with the exact command: OPEN_CALENDAR, OPEN_NOTES, OPEN_APP <name>, SET_REMINDER <text>, SET_CALENDAR_EVENT <title> | <start> | <end> | <alert_minutes>, or DELETE_CALENDAR_EVENT <title> | <start>.",
+    `Then call run_mac_command with the exact command. The allowed commands are: ${MAC_SYNTAX.join("; ")}.`,
     "For calendar events, ask for the day or time when it is not obvious, and do not call run_mac_command until both are clear. Use local times as YYYY-MM-DDTHH:MM:SS. If the user does not say how early to remind them, use alert_minutes 30. If they give a start time and no end time for a meal or meeting, use a one-hour end time. To remove an event, ask for the title and start time when either is unclear, then call DELETE_CALENDAR_EVENT.",
+    ...MAC_RULES,
     "Confirm the Mac action only after run_mac_command returns ok=true.",
     "If the tool returns ok=false, say the Mac action did not happen.",
     "",

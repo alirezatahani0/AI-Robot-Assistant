@@ -26,6 +26,17 @@ Examples:
 - `SET_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00 | 2026-12-16T13:00:00 | 30`
 - `DELETE_CALENDAR_EVENT Lunch with Sam | 2026-12-16T12:00:00`
 
+## Read commands
+
+These return information in the result. Eve reads the result aloud.
+
+| Command | Syntax | What it returns | Parameters |
+| --- | --- | --- | --- |
+| Calendar agenda | `LIST_CALENDAR_EVENTS <start> \| <end>` | Up to 12 events in the window, in time order, across all calendars. | `start`, `end`: local `YYYY-MM-DDTHH:MM:SS`, at most 62 days apart |
+| Next event | `NEXT_CALENDAR_EVENT` | The next event in the following 30 days. | None |
+
+Calendar reads can take several seconds on a Mac with many calendars, so the server allows 30 seconds for them. Repeating events show only when Calendar lists them as their own events in the window.
+
 ## Additional commands
 
 These actions are defined here and are not implemented in the helper yet.

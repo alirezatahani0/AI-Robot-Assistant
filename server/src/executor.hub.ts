@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 
 import { config } from "./config.js";
+import { commandTimeoutMs } from "./executor.command.js";
 
 export type ExecutorResult = {
   ok: boolean;
@@ -48,7 +49,7 @@ export class ExecutorHub {
     return this.socket !== null && this.socket.readyState === this.socket.OPEN;
   }
 
-  run(command: string, timeoutMs = 8000): Promise<ExecutorResult> {
+  run(command: string, timeoutMs = commandTimeoutMs(command)): Promise<ExecutorResult> {
     if (!this.connected() || !this.socket) {
       return Promise.resolve({ ok: false, status: "Mac executor is not connected" });
     }
@@ -118,7 +119,7 @@ export class ExecutorHub {
     if (!pending) return;
     clearTimeout(pending.timer);
     this.pending.delete(message.id);
-    const status = typeof message.status === "string" ? message.status.slice(0, 200) : "no status";
+    const status = typeof message.status === "string" ? message.status.slice(0, 700) : "no status";
     pending.resolve({
       ok: message.ok === true,
       status,

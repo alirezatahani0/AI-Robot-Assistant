@@ -1,3 +1,5 @@
+import { ACTIONS } from "./executor.actions.js";
+
 const APP_NAME = /^[A-Za-z0-9][A-Za-z0-9 .,'+-]{0,63}$/;
 const REMINDER = /^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$/;
 const EVENT_TITLE = /^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$/;
@@ -54,5 +56,20 @@ export function validateExecutorCommand(line: unknown): string | null {
   if (calendarEvent) return calendarEvent;
   const calendarDelete = parseCalendarDelete(text);
   if (calendarDelete) return calendarDelete;
+  const space = text.indexOf(" ");
+  const name = space === -1 ? text : text.slice(0, space);
+  const rest = space === -1 ? "" : text.slice(space + 1).trim();
+  const action = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
+  if (action) {
+    if (!action.takesArgs) return rest ? null : name;
+    if (!rest) return null;
+    const body = action.parse(rest);
+    return body === null ? null : `${name} ${body}`;
+  }
   return null;
+}
+
+export function commandTimeoutMs(line: string): number {
+  const name = line.split(" ", 1)[0];
+  return (Object.hasOwn(ACTIONS, name) ? ACTIONS[name].timeoutMs : undefined) ?? 8000;
 }

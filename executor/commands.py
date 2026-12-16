@@ -6,6 +6,9 @@ import re
 import subprocess
 from datetime import datetime, timezone
 
+from registry import ACTIONS, CommandError, fail
+import act_calendar  # noqa: F401  (registers its commands)
+
 APP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'+-]{0,63}$")
 REMINDER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$")
 EVENT_TITLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,'!?-]{0,199}$")
@@ -79,10 +82,6 @@ on run argv
   return "deleted"
 end run
 """ + DATE_FROM_ISO
-
-
-class CommandError(ValueError):
-    pass
 
 
 def _reject_unsafe(value: str, label: str) -> None:
@@ -162,6 +161,16 @@ def parse_command(line: str) -> tuple[str, str | None]:
         if not body:
             raise CommandError("DELETE_CALENDAR_EVENT needs title and start")
         return "DELETE_CALENDAR_EVENT", _parse_calendar_delete_payload(body)
+    name, _, rest = text.partition(" ")
+    action = ACTIONS.get(name)
+    if action is not None:
+        if not action.takes_args:
+            if rest.strip():
+                raise CommandError(f"{name} takes no parameters")
+            return name, None
+        if not rest.strip():
+            raise CommandError(f"{name} needs parameters")
+        return name, action.parse(rest.strip())
     raise CommandError("unknown command")
 
 
@@ -227,6 +236,13 @@ def execute_command(line: str, run=subprocess.run) -> dict:
             outcome = {"ok": True, "status": "calendar event deleted"}
         else:
             outcome = {"ok": False, "status": "calendar event was not found"}
+    elif verb in ACTIONS:
+        try:
+            outcome = ACTIONS[verb].run(arg or "", run)
+        except subprocess.TimeoutExpired:
+            outcome = fail(f"{verb} took too long")
+        except Exception as err:  # a broken action must not stop the executor
+            outcome = fail(f"{verb} failed: {type(err).__name__}")
     else:
         script = (
             'on run argv\n'

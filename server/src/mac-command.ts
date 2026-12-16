@@ -1,4 +1,5 @@
 import { validateExecutorCommand } from "./executor.command.js";
+import { MAC_SYNTAX } from "./mac-help.js";
 import type { ExecutorResult } from "./executor.hub.js";
 
 export const MAC_TOOLS = [
@@ -6,7 +7,7 @@ export const MAC_TOOLS = [
     type: "function" as const,
     name: "run_mac_command",
     description:
-      "Run one allowed Mac helper command. Use OPEN_CALENDAR, OPEN_NOTES, OPEN_APP <name>, SET_REMINDER <text>, SET_CALENDAR_EVENT <title> | <start> | <end> | <alert_minutes>, or DELETE_CALENDAR_EVENT <title> | <start>.",
+      `Run one allowed Mac helper command. Use exactly one of: ${MAC_SYNTAX.join("; ")}.`,
     parameters: {
       type: "object",
       properties: {

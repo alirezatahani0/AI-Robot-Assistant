@@ -1,0 +1,78 @@
+// Exact Mac commands the server will forward. Mirrors executor/registry.py and executor/act_*.py.
+// Both sides check every line, and executor/command_cases.json keeps them in step.
+
+const EVENT_WHEN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
+export const PLAIN_TEXT = /^[A-Za-z0-9][A-Za-z0-9 .,'!?:()-]{0,199}$/;
+export const SHORT_NAME = /^[A-Za-z0-9][A-Za-z0-9 .,'+-]{0,63}$/;
+
+export type ActionSpec = {
+  takesArgs: boolean;
+  parse: (body: string) => string | null;
+  timeoutMs?: number;
+};
+
+export function unsafe(value: string): boolean {
+  return ["..", "/", "\\", "://", "\n", "\r", "\0"].some((mark) => value.includes(mark));
+}
+
+export function plainText(value: string, pattern: RegExp = PLAIN_TEXT): string | null {
+  const text = value.trim();
+  if (!text || unsafe(text) || !pattern.test(text)) return null;
+  return text;
+}
+
+export function splitFields(body: string, count: number): string[] | null {
+  const parts = body.split(" | ").map((part) => part.trim());
+  if (parts.length !== count || parts.some((part) => part === "")) return null;
+  return parts;
+}
+
+export function isoTime(value: string): string | null {
+  if (!EVENT_WHEN.test(value)) return null;
+  const [datePart, timePart] = value.split("T");
+  const [y, mo, d] = datePart.split("-").map(Number);
+  const [h, mi, s] = timePart.split(":").map(Number);
+  const stamp = new Date(y, mo - 1, d, h, mi, s);
+  const real =
+    stamp.getFullYear() === y &&
+    stamp.getMonth() === mo - 1 &&
+    stamp.getDate() === d &&
+    stamp.getHours() === h &&
+    stamp.getMinutes() === mi &&
+    stamp.getSeconds() === s;
+  return real ? value : null;
+}
+
+export function wholeNumber(value: string, low: number, high: number): number | null {
+  if (!/^\d{1,5}$/.test(value)) return null;
+  const number = Number(value);
+  return number >= low && number <= high ? number : null;
+}
+
+export const ACTIONS: Record<string, ActionSpec> = {};
+
+const SLOW_CALENDAR_MS = 30_000;
+const MAX_WINDOW_DAYS = 62;
+
+function ms(value: string): number {
+  return new Date(value).getTime();
+}
+
+ACTIONS.LIST_CALENDAR_EVENTS = {
+  takesArgs: true,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse(body) {
+    const parts = splitFields(body, 2);
+    if (!parts) return null;
+    const [start, end] = parts;
+    if (!isoTime(start) || !isoTime(end) || start >= end) return null;
+    if (ms(end) - ms(start) > MAX_WINDOW_DAYS * 86_400_000) return null;
+    return `${start} | ${end}`;
+  },
+};
+
+ACTIONS.NEXT_CALENDAR_EVENT = {
+  takesArgs: false,
+  timeoutMs: SLOW_CALENDAR_MS,
+  parse: (body) => body,
+};
